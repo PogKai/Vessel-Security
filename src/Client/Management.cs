@@ -350,7 +350,7 @@ namespace VesselSecurity
             Label(16,209,412,"!vessels     "+T("Permissions"));
             Label(16,238,412,"!help     "+T("Help")+"     •     !help unlock");
             Label(16,266,412,"!language     "+T("Language"));
-            Label(16,294,412,T("Never send digits alone.")+" "+T("Save privately. Share only the PIN."),48);
+            Label(16,294,412,T("Wait for a private !help reply before using a PIN. Never send digits alone."),48);
             if(Button(16,348,193,T("Close")))CloseManagement();
             if(Button(225,348,205,T("Permissions")))OpenManagement(false);
         }

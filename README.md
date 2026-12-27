@@ -1,46 +1,56 @@
 # Vessel Security
 
-Optional per-vessel PIN protection for Kerbal Space Program servers running LunaMultiplayer 0.29.2.
+**Kerbal Space Program · LunaMultiplayer 0.29.2 · 1.0.0-rc.1**
 
-The server recognizes a returning owner by the exact LMP name and device identifier. Guests use a four-digit PIN and keep control until they leave. Players can use ordinary LMP chat or add the in-game panel. Use this with a trusted group. LMP reports the name and device without independent account verification.
+Park a rover on the Mun, share it with a friend, and come back to it later. Vessel Security lets the pilot protect an individual vessel with a four-digit PIN. Public vessels keep normal LMP behavior. The server enforces access whether players install the optional panel or use LMP chat.
 
-[Installation, commands and recovery](docs/Guide.md) · [Validation](docs/Validation.md) · [Feature map](docs/Coverage.md)
+[Installation and commands](docs/Guide.md) · [Release notes](CHANGELOG.md) · [Test results](docs/Validation.md) · [Feature map](docs/Coverage.md)
 
-## Using Vessel Security
+## Install
 
-Install the server plugin to enable protection. The in-game panel is optional. Check for a private **[Vessel Security]** response to `!help` before sending a PIN. Ordinary chat is public.
-
-- `!status` shows the current vessel and actions available to you.
-- `!lock` protects your craft with a random PIN. Use `!lock 0123` to pick your own.
-- `!unlock` resumes a parked craft for owners and trusted pilots. Guests use `!unlock 0123`.
-- `!vessels` lists your craft. Follow with `!vessels ID` for pilots and parked-vessel actions.
-
-## Host controls
-
-Type `/vs` in the interactive LMP server terminal. Select **1. Passwords**, then **1** for the private host password. Repeat with **2** for the shared admin password. Wait for the hidden prompt each time. Use different passwords of 16–128 printable ASCII characters without leading or trailing spaces. Share only the admin password.
-
-The shortcuts are `/vs password`, `/vs admins`, `/vs vessels` and `/vs help`. The terminal accepts numbered choices and Esc cancels. Existing installations keep their locks and saved passwords. See the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security) before replacing the plugins.
-
-Open **LMP → Vessel Security → Admin** and sign in with the shared password. **Host** appears in the vessel list only after sign-in and requires the private host password. Change either password here. Changing or disabling shared access signs everyone out, including the host. Use the terminal to restore disabled access. Run `/vs` for guided commands or `/vs help` for syntax.
-
-## Permissions and administration
-
-Open **LMP → Vessel Security → Permissions** to manage parked craft, grant a trusted pilot access or reset a PIN. Chat-only owners can start with `!vessels`.
-
-Anyone with the shared password can sign in. **Admin** shows the owner, current pilot, lock state, trusted pilots and a temporary PIN reveal. Anyone given admin access can read protected PINs. Use disposable game PINs.
-
-Use **Help** for player help, **Admin → Help** for management and `/vs help` in the host terminal. Only **Host → Help** includes the terminal reference.
-
-## Docking and boarding
-
-When LMP reports an unauthorized docking or EVA boarding attempt, the server blocks the change and privately tells the player how to get control. LMP applies spectator controls when the protected vessel is active. Unlock before docking when possible.
-
-Separated craft inherit protection. Clear one lock before joining two protected craft. Hosts should back up the universe and server key together, even with automatic lock database snapshots enabled.
-
-## Source
-
-| Directory | Contents |
+| Who | What to install |
 | --- | --- |
-| `src/Server` | Access rules, storage, chat and host commands |
-| `src/Client` | Optional LMP menu, keypad and flight panel |
-| `src/Shared` | Protocol, PIN validation and 14 languages |
+| Server host | Stop LMP and back up the universe. Copy `Server/Plugins/VesselSecurity.Server.dll` from the full ZIP into the server’s `Plugins` folder. Start the server and check for `Vessel Security ready`. |
+| Player using chat | Join with your existing LMP installation. No additional download is required. |
+| Player using the GUI | Close KSP. Merge the client ZIP’s `GameData` folder into KSP alongside your working LMP and Harmony installation. Open **LMP → Vessel Security**. |
+
+Use the packaged ZIPs for installation. GitHub’s source archive contains the C# source. Existing installations should follow the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security).
+
+## Protect your first vessel
+
+1. Send `!help` in LMP chat. **Wait for a private [Vessel Security] reply before entering a PIN.** Without the server plugin, commands can appear in public chat.
+2. While flying, select **Set PIN** or type `!lock` to generate one. Use `!lock 0123` to choose your own four digits. Ordinary numbers sent alone are public.
+3. Leave the craft. It stays protected until you make it public. A guest can spectate and enter the PIN once the pilot leaves.
+4. Return with the same LMP name and device. Use **Resume control** or `!unlock`. You can also grant a trusted pilot access through **Permissions**.
+
+| Task | LMP chat |
+| --- | --- |
+| Check the selected vessel | `!status` |
+| Fly as a guest | `!unlock 0123` using the actual PIN |
+| Find your vessels and manage pilots | `!vessels` |
+| See or replace your PIN | `!showpin` or `!resetpin` |
+| Remove protection | `!makepublic confirm` |
+| Get private command help | `!help unlock` |
+
+![Permissions showing the pilot’s active and parked craft, distinguished by short IDs](docs/images/permissions.png)
+
+## Hosting
+
+Type `/vs` in the server terminal. Choose **Passwords** to set the host and shared admin passwords. Give the admin password only to people you trust with **all protected PINs**. Keep the host password private. Open **Admin → Host** to change settings in game.
+
+Back up the **entire universe**, including `Universe/RVS`. The database and identity key belong together. Removing the optional panel leaves protection in place. Removing the server plugin disables protection for everyone.
+
+![Host controls for passwords and shared access in the LMP menu](docs/images/host.png)
+
+## Multiplayer limits
+
+- No PIN can displace an active pilot. Guest access ends on departure. A separated vessel inherits protection, then changes independently.
+- After a split or EVA, check `!status`. If the crew, part count or orbit looks wrong, reconnect before taking control. [Docking and crew behavior](docs/Guide.md#docking-eva-and-separation) explains when to reselect a vessel.
+- Use disposable game PINs on trusted servers. LMP supplies the name and device identifier. Four-digit PINs allow immediate retries. Chat history and server logs can retain information.
+- The plugin controls piloting and protected vessel changes. It cannot prevent every physics interaction, collision or weapon impact.
+
+## Compatibility and credits
+
+Tested with the LMP 0.29.2 server and two modded KSP installations on Windows. The panel uses the existing LMP interface and Harmony. KSP, LunaMultiplayer and Harmony are separate dependencies and are not bundled here.
+
+Server code is in [src/Server](src/Server), the optional panel in [src/Client](src/Client), and shared PIN and language definitions in [src/Shared](src/Shared).

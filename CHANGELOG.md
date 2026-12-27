@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.0.0-rc.1
+
+- Simplified `!unlock` so it uses the same vessel selection as other flight commands.
+- Added a private-reply reminder to panel help in all 14 languages. The flight panel waits for a manual retry after a server timeout.
+- Clear pending confirmations and displayed PINs when hiding the flight UI.
+- Recheck the local crew list when a spectator first selects a loaded vessel.
+- Kept the 0.14.0 lock format and client protocol. No data conversion is required.
+
+## 0.14.0
+
+- Improved responses during pilot changes and clarified empty admin pages.
+- Validated docking, undocking, EVA boarding and restarts with mixed GUI and chat clients.
+
+## 0.13.1
+
+- Batched expired lock cleanup to reduce disk writes on large servers.
+- Verified recovery from interrupted primary and backup writes.
+
+## 0.13.0
+
+- Renamed the project to Vessel Security and simplified player and server commands.
+- Retained older command spellings and the existing universe data directory.

@@ -1,4 +1,4 @@
-# Vessel Security 0.14.0 • LunaMultiplayer 0.29.2
+# Vessel Security 1.0.0-rc.1 • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
 
@@ -53,7 +53,7 @@ While flying your protected vessel, send `!status` for owner controls. Commands 
 
 Only use disposable game PINs and trusted servers. Chat commands travel via LMP. On this server Vessel Security consumes all messages starting with `!` before normal LMP broadcast and replies only to the sender. **Numbers in ordinary chat are public**, including a four-digit message on its own. Always use the command prefix or enter digits directly into the focused keypad. Vessel Security also filters likely pasted commands and slash-prefixed PIN command mistakes. Ordinary text, other plugins, client logs or a missing server plugin can expose secrets. LMP messages are not end-to-end encrypted. Use the overlay to avoid putting secrets in chat.
 
-**Upgrading** — Install the server update first. Existing locks and previous command spellings still work. The optional 0.13.x panel remains compatible.
+**Upgrading** — Install the server update first. Existing locks and previous command spellings still work. The optional 0.13.x and 0.14.0 panels remain compatible.
 
 ## Permissions without flying
 
@@ -113,7 +113,7 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 
 ## Upgrading to Vessel Security
 
-**From 0.13.x** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
+**From 0.13.x or 0.14.0** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
 
 **From older versions** — Stop KSP and the server. Back up the complete universe. Replace the old server plugin **Plugins/RVS.dll** with **Plugins/VesselSecurity.Server.dll**. Players upgrading the optional panel should remove the old **GameData/RetooledSecurity/Plugins/RetooledSecurity.dll** and install **GameData/VesselSecurity/Plugins/VesselSecurity.dll**. Keep any older PluginData/Keys directory. Do not load both versions together.
 
@@ -171,6 +171,16 @@ Admins can inspect all protected vessels and piloted public craft. **Show PIN** 
 Console commands are host-only. There is no master PIN or username exemption. If the server key is missing while identity locks exist, Vessel Security keeps the locks and guest PIN access, but disables automatic ownership and new locks. Restore the matching server key and restart. The host can still clear a lock.
 
 **Uninstalling** — Removing the overlay leaves protection intact. Removing the server plugin and restarting LMP disables protection and private command handling. Tell everyone to stop sending commands first. Craft remain in the universe. Keep the Vessel Security folder for a later reinstall.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| The panel says Offline | Check the connection and ask the host to run `/vs help`. A client alone cannot protect a vessel. Use Retry after the server is available. |
+| No private reply to `!help` | Stop before entering a PIN. The server may lack the plugin, and commands may be public. |
+| Crew count, parts or orbit look wrong after separation or EVA | Reconnect to the server before flying or boarding again. Select the correct vessel and check its short ID with `!status`. Simply reentering flight can show an outdated craft. |
+| The admin list is empty | Check for active pilots and protected vessels, then refresh the list. |
+| Another pilot has control | Wait for the pilot to leave. Use `!status` after LMP updates the vessel. |
 
 ## Removing Vessel Security
 

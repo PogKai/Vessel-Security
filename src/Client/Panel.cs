@@ -10,7 +10,8 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.14.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.0.0-rc.1")]
 
 namespace VesselSecurity
 {
@@ -68,7 +69,7 @@ namespace VesselSecurity
             toolbar=ApplicationLauncher.Instance.AddModApplication(Open,Close,null,null,null,null,
                 ApplicationLauncher.AppScenes.FLIGHT,icon);
         }
-        void Hide(){hidden=true;revealing=false;digits=first="";Focus(false);}
+        void Hide(){hidden=true;revealing=false;digits=first=issued=confirm=feedback="";Focus(false);}
         void Unhide(){hidden=false;refresh=0;}
         void Focus(bool active)
         {
@@ -201,6 +202,7 @@ namespace VesselSecurity
                 id=tracked==Guid.Empty?"":tracked.ToString("N");
                 guardName="RVS-"+id;
                 cachedKey=null;autoShown=false;localError=false;
+                Reloaded(current);
             }
             if(vessel==null || !FlightGlobals.ready){Focus(false);return;}
             float now=Time.realtimeSinceStartup;
@@ -232,7 +234,7 @@ namespace VesselSecurity
             }
             if(pending!="" && now-sent>6){state="offline";pending=digits=first=setup=confirm=issued="";feedback="No response from Vessel Security.";refresh=now+8;}
             if(issued!="" && now>=expire){issued=feedback="";revealing=false;}
-            if(visible && !hidden && pending=="" && now>refresh)Request("status");
+            if(visible && !hidden && state!="offline" && pending=="" && now>refresh)Request("status");
             if(visible && (Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)))
             {
                 var pos=Input.mousePosition;

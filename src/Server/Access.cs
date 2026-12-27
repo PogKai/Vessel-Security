@@ -177,20 +177,6 @@ public sealed partial class VesselSecurityPlugin
             PermissionChat(c,new[]{"!vessels"});
             return;
         }
-        if(args[0]=="!unlock" && args.Length==1)
-        {
-            var selected=Watching(c,out var busy);
-            if(busy){Reply(c,"Vessel",Short(selected),"Another pilot has control. Wait for them to leave.");return;}
-            if(selected==Guid.Empty)
-            {
-                if(LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Any())
-                    Reply(c,"Already controlling a vessel.","!status");
-                else Reply(c,"No vessel confirmed.","Wait for sync and try again.","!status");
-                return;
-            }
-            if(OwnerProof(c,selected)!=null || Trusted(c,selected))
-                args[0]="!resume";
-        }
         if(!ValidateChat(c,args))return;
         string cmd=args[0];
         if(cmd=="!language"){SetLanguage(c,args);return;}
@@ -209,6 +195,11 @@ public sealed partial class VesselSecurityPlugin
         if(occupied){Reply(c,"Vessel",Short(id),"Another pilot has control. Wait for them to leave.");return;}
         var proof=OwnerProof(c,id);
         bool locked=parked.ContainsKey(id);
+        if(cmd=="!unlock" && args.Length==1 && !control)
+        {
+            if(proof==null && !Trusted(c,id)){Usage(c,cmd,"E02 - "+Local(c,"Missing argument."));return;}
+            cmd="!resume";
+        }
         if(cmd=="!status")
         {
             if(!control && proof==null)LockedHint(c,id);

@@ -13,7 +13,7 @@ public sealed partial class VesselSecurityPlugin
         "!revoke"=>("!revoke ID PLAYER","Revoke",1,64),
         "!status"=>("!status","Status",0,0),
         "!lock"=>("!lock [PIN]","Set PIN",0,1),
-        "!unlock"=>("!unlock PIN","Unlock",1,1),
+        "!unlock"=>("!unlock PIN","Unlock",0,1),
         "!drive"=>("!drive ID PIN","Unlock",2,2),
         "!resume"=>("!resume [KEY]","Resume control",0,1),
         "!showpin"=>("!showpin","View current PIN",0,0),
@@ -101,7 +101,7 @@ public sealed partial class VesselSecurityPlugin
         else if(cmd=="!makepublic" && args.Length==2 && !args[1].Equals("confirm",StringComparison.OrdinalIgnoreCase))
             error="Invalid confirmation.";
         if(error==null)return true;
-        if(error=="Missing argument." && (cmd is "!changepin" or "!unlock"))error="E02 - "+Local(c,error);
+        if(error=="Missing argument." && cmd=="!changepin")error="E02 - "+Local(c,error);
         Usage(c,cmd,error);
         return false;
     }
