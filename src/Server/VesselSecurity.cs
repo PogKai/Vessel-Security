@@ -19,7 +19,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.13.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.13.1.0")]
 
 public sealed partial class VesselSecurityPlugin : LmpPlugin
 {
@@ -138,6 +138,11 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         var copy=new Dictionary<Guid,Entry>(parked);
         if(entry==null) copy.Remove(id); else copy[id]=entry;
         Persist(copy);
+        InvalidateAccess(id,entry);
+    }
+
+    void InvalidateAccess(Guid id,Entry entry)
+    {
         hot.Remove(id);
         removals.Remove(id);
         if(entry==null){observed.Remove(id);spawn.Remove(id);}

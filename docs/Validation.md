@@ -1,3 +1,14 @@
+# Vessel Security 0.13.1
+
+This server maintenance release saves expired vessel records in one batch. It keeps the existing file format and client protocol.
+
+- All 42 regression groups, 98 chat requests and guided menu checks passed. The race tests sent 24 valid requests for each of eight vessels and confirmed a single driver per vessel.
+- A local benchmark with 500 synthetic locks retired 100 expired records in 10 ms, down from 599 ms on the previous build. These single-run timings depend on hardware and storage.
+- An accelerated run with 1,000 synthetic locks completed 14,400 updates. A blocked write left all records and control guards intact. The retry retired 500 expired locks in one save and preserved the other 500, including a vessel with a saved file.
+- An isolated process stopped during a temporary primary write restarted with the original 1,000 records. An interruption during the mirror write restarted with the committed 999 records. Both files matched the expected snapshot after restart.
+
+These checks used the server plugin and LMP assemblies. The latest live two-client flight used 0.13.0.
+
 # Vessel Security 0.13.0
 
 Two secondary Retooled clients joined an isolated LMP 0.29.2 server. One used the optional GUI and the other used standard LMP chat. Both used local test automation. The flight covered occupied and parked vessels, 15 incorrect PIN attempts, guest control in both directions, trusted pilot access and revocation, ownership transfer, a client restart, PIN changes and making a vessel public. Both players received ordinary numeric messages. No command or private PIN was observed in public chat.

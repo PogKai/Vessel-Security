@@ -1,4 +1,4 @@
-# Vessel Security 0.12.4 · Acceptance map
+# Vessel Security · Acceptance map
 
 ```mermaid
 mindmap

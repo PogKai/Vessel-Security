@@ -15,7 +15,7 @@ Install the server plugin to enable protection. The in-game panel is optional. C
 - `!unlock` resumes a parked craft for owners and trusted pilots. Guests use `!unlock 0123`.
 - `!vessels` lists your craft. Follow with `!vessels ID` for pilots and parked-vessel actions.
 
-## Host controls in 0.12.4
+## Host controls
 
 Type `/vs` in the interactive LMP server terminal. Select **1. Passwords**, then **1** for the private host password. Repeat with **2** for the shared admin password. Wait for the hidden prompt each time. Use different passwords of 16–128 printable ASCII characters without leading or trailing spaces. Share only the admin password.
 

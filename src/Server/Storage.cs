@@ -88,7 +88,8 @@ public sealed partial class VesselSecurityPlugin
         if(now<nextScan)return;
         nextScan=now.AddSeconds(3);
         foreach(var pair in spawn.ToArray())if(now>=pair.Value.Until)spawn.Remove(pair.Key);
-        foreach(var id in parked.Keys.ToArray())
+        List<Guid> expired=null;
+        foreach(var id in parked.Keys)
         {
             if(VesselStoreSystem.VesselExists(id))
             {
@@ -100,7 +101,15 @@ public sealed partial class VesselSecurityPlugin
             if(drivers.ContainsKey(id) || File.Exists(Path.Combine(Server.Context.ServerContext.UniverseDirectory,"Vessels",id+".txt")))continue;
             if(!removals.TryGetValue(id,out var after)){removals[id]=now.AddMinutes(2);continue;}
             if(now<after)continue;
-            Save(id,null);
+            (expired??=new()).Add(id);
+        }
+        if(expired==null)return;
+        var copy=new Dictionary<Guid,Entry>(parked);
+        foreach(var id in expired)copy.Remove(id);
+        Persist(copy);
+        foreach(var id in expired)
+        {
+            InvalidateAccess(id,null);
             ReleaseGuard(id);
             Console.WriteLine("Vessel Security retired removed vessel "+id);
         }
