@@ -19,7 +19,8 @@ public sealed partial class RoverSecurity
         if(records==null || records.Any(pair=>pair.Key==Guid.Empty ||
             pair.Value is not {Salt.Length:16,Hash.Length:32} ||
             pair.Value.Owner is {Length:not 32} || pair.Value.SealedPin is {Length:not 32} ||
-            (pair.Value.Identity && pair.Value.Owner==null) || pair.Value.Screen is {Length:not 48} || pair.Value.Source==Guid.Empty))
+            (pair.Value.Identity && pair.Value.Owner==null) || pair.Value.Screen is {Length:not 48} || pair.Value.Source==Guid.Empty ||
+            pair.Value.Pilots?.Any(x=>string.IsNullOrWhiteSpace(x.Key) || x.Value?.Length!=32)==true))
             throw new InvalidDataException("Invalid vessel protection database.");
         return records;
     }

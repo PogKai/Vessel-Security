@@ -19,11 +19,11 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.11.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
 
 public sealed partial class RoverSecurity : LmpPlugin
 {
-    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null)
+    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null)
     {
         public bool NeedsReset() => Digits!=VesselPin.Length;
     }
@@ -62,37 +62,45 @@ public sealed partial class RoverSecurity : LmpPlugin
                 Console.WriteLine("RVS ERROR: storage unavailable. Control blocked. Restore the universe backup. "+e.GetType().Name);
                 return;
             }
+            LoadAdmin(true);
             ready=true;
-            var command=new CommandDefinition("rvs",Admin,"Vessel Security: /rvs list | /rvs recover <GUID> <player> | /rvs makepublic <full vessel GUID>");
+            var command=new CommandDefinition("rvs",Admin,"Vessel Security host commands. Type /rvs help.");
             CommandHandler.Commands.AddOrUpdate("rvs",command,(_,old)=>old.Func.Target is RoverSecurity ? command : old);
-            Console.WriteLine($"RVS ready, {parked.Count} locks");
+            Console.WriteLine($"RVS ready, {parked.Count} locks. Type /rvs help in this console.");
         }
     }
 
-    // Only the host console dispatches this. No chat or ModMsgData route.
     bool Admin(string input)
     {
         lock(gate)
         {
             var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
             if(!ready) return false;
-            if(args.Length==0 || (args.Length==1 && HelpToken(args[0])))
+            if(args.Length>0)args[0]=args[0].ToLowerInvariant();
+            if(args.Length==0 || HelpToken(args[0]) || args.Length==2 && HelpToken(args[1]))
             {
-                Console.WriteLine("/rvs list | /rvs recover <full GUID> <online player> | /rvs makepublic <full GUID>");
+                HostHelp();
+                return true;
+            }
+            if(args[0]=="admin")
+            {
+                if(args.Length==2 && args[1] is "reload" or "disable")return ConfigureAdmin(args[1]);
+                if(args.Length>1)return SessionAdmin(args);
+                HostHelp();
                 return true;
             }
             if(args.Length==1 && args[0]=="list")
             {
                 Console.WriteLine("RVS protected vessels: "+parked.Count);
                 foreach(var pair in parked)
-                    Console.WriteLine($"{pair.Key}  {(pair.Value.Identity ? "LMP identity" : pair.Value.Owner==null ? "PIN" : "legacy key")}  {(pair.Value.NeedsReset()?"reset required":"")}  {LockSystem.LockQuery.GetControlLockOwner(pair.Key)}");
+                    Console.WriteLine($"{pair.Key}  {NameOf(pair.Key)}  {(pair.Value.Identity ? "LMP identity" : pair.Value.Owner==null ? "PIN" : "legacy key")}  {(pair.Value.NeedsReset()?"reset required":"")}  {LockSystem.LockQuery.GetControlLockOwner(pair.Key)}");
                 return true;
             }
             if(args.Length>=3 && args[0]=="recover" && Guid.TryParse(args[1],out var recoverId))
                 return Recover(recoverId,string.Join(" ",args.Skip(2)));
             if(args.Length!=2 || args[0] is not ("clear" or "makepublic") || !Guid.TryParse(args[1],out var id) || !parked.ContainsKey(id))
             {
-                Console.WriteLine("RVS: /rvs list | /rvs recover <GUID> <player> | /rvs makepublic <GUID>");
+                Console.WriteLine("RVS command or vessel not found. Type /rvs help.");
                 return false;
             }
             Save(id,null);
@@ -172,6 +180,12 @@ public sealed partial class RoverSecurity : LmpPlugin
         public int AutoLanguage;
         public int? SelectedLanguage;
         public int Language=>SelectedLanguage??AutoLanguage;
+        public bool ConsoleHelp;
+        public DateTime AdminUntil,ChallengeUntil;
+        public byte[] Challenge;
+        public Entry Selected;
+        public Guid SelectedId;
+        public Dictionary<string,ClientStructure> Choices;
         public Boarding Board;
         public Departure Departing;
         public Guid LastEva,SavedEva;
@@ -192,7 +206,13 @@ public sealed partial class RoverSecurity : LmpPlugin
 
     public override void OnClientAuthenticated(ClientStructure c)
     {
-        lock(gate) View(c);
+        lock(gate)
+        {
+            View(c);
+            try{RememberOwner(c);}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException)
+            {Console.WriteLine("RVS: owner details update deferred.");}
+        }
     }
 
     // LMP 0.29.2 sends "Spectating <control holder>". Its spectator lock alone has no vessel ID.
@@ -284,7 +304,7 @@ public sealed partial class RoverSecurity : LmpPlugin
             state=!active?"sync":holder==c.PlayerName?"public":"watch";
         else if(!Denied(c,id))
             state=mine?"owner":"guest";
-        else state=active?"watch":mine?"mine":parked[id].NeedsReset()?"reset":"locked";
+        else state=active?"watch":mine?"mine":Trusted(c,id)?"trusted":parked[id].NeedsReset()?"reset":"locked";
         if(state=="owner" && parked[id].NeedsReset())result="Old lock. Set a four-digit PIN.";
         if(f[2]=="status" && !active && !mine && record is {Identity:false, Owner:not null})
             result="Legacy proof available";
@@ -307,6 +327,12 @@ public sealed partial class RoverSecurity : LmpPlugin
         if(msg==null || msg.Handled) return;
         lock(gate)
         {
+            if(msg.Data is ModMsgData management && management.ModName==VesselPin.Management)
+            {
+                msg.Handled=true;
+                if(ready && c.Authenticated)Manage(c,management);
+                return;
+            }
             if(msg.Data is ModMsgData packet && packet.ModName is VesselPin.Channel or "Retooled.RVS.2" or "Retooled.RVS.1")
             {
                 msg.Handled=true;
@@ -327,6 +353,14 @@ public sealed partial class RoverSecurity : LmpPlugin
             {
                 var args=chat.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
                 if(args.Length==0)return;
+                if(args[0].Equals("/rvs",StringComparison.OrdinalIgnoreCase))
+                {
+                    msg.Handled=true;
+                    chat.Relay=false;
+                    chat.Text=string.Empty;
+                    if(ready && c.Authenticated)Reply(c,UnknownCommand);
+                    return;
+                }
                 bool isCommand=args[0][0]=='!';
                 string suggestion=isCommand?null:ChatPrivacy.SlashSuggestion(args[0]);
                 if(!isCommand && suggestion==null && !ChatPrivacy.Withhold(chat.Text))return;

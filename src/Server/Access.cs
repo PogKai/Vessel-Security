@@ -10,9 +10,10 @@ public sealed partial class RoverSecurity
 {
     static string CommandName(string name)=>name switch
     {
+        "!vessels" or "!pilots" or "!allow" or "!revoke"=>name,
         "!language" or "!lang"=>"!language",
         "!security" or "!status"=>"!status",
-        "!rvs" or "!pinhelp"=>"!pinhelp",
+        "!rvs" or "!help" or "!pinhelp"=>"!pinhelp",
         "!park" or "!lock"=>"!lock",
         "!pin" or "!unlock"=>"!unlock",
         "!owner" or "!resume"=>"!resume",
@@ -27,6 +28,7 @@ public sealed partial class RoverSecurity
     void LockedHint(ClientStructure c,Guid id)
     {
         if(OwnerProof(c,id)!=null){Reply(c,"Vessel",Short(id),"Locked","• !resume","Resume control");return;}
+        if(Trusted(c,id)){Reply(c,"Vessel",Short(id),"Trusted pilot","• !resume","Resume control");return;}
         if(parked[id].NeedsReset())Reply(c,"Vessel",Short(id),"Older lock. Ask the owner to reset the PIN or the host to clear it.","!resume KEY");
         else Reply(c,"Vessel",Short(id),"Locked","• !unlock PIN •","Enter the four-digit PIN","•","Never send digits alone.","• !language");
     }
@@ -56,7 +58,7 @@ public sealed partial class RoverSecurity
         }
     }
 
-    sealed record Proof(byte[] Hash,byte[] Wrap);
+    sealed record Proof(byte[] Hash,byte[] Wrap,string Name=null);
     static Proof Derive(string token)
     {
         var bytes=Encoding.ASCII.GetBytes(token);
@@ -86,7 +88,7 @@ public sealed partial class RoverSecurity
         RandomNumberGenerator.Fill(blob.AsSpan(0,12));
         using var aes=new AesGcm(proof.Wrap);
         aes.Encrypt(blob.AsSpan(0,12),Encoding.ASCII.GetBytes(pin),blob.AsSpan(12,4),blob.AsSpan(16),id.ToByteArray());
-        return new Entry(salt,Digest(pin,salt),proof.Hash,VesselPin.Length,blob,true,null,Screen(salt,pin));
+        return new Entry(salt,Digest(pin,salt),proof.Hash,VesselPin.Length,blob,true,null,Screen(salt,pin),Details:SealDetails(id,proof.Name,pin));
     }
     static string ReadPin(Guid id,Entry entry,Proof proof)
     {
@@ -117,6 +119,7 @@ public sealed partial class RoverSecurity
         {
             case "status":return ("","");
             case "drive":return (TakeControl(c,id,code,false),"");
+            case "owner" when !mine && Trusted(c,id):return (TakeControl(c,id,"",true),"");
             case "owner" when mine:
                 var result=TakeControl(c,id,"",true);
                 if(result=="Access granted until exit.")UpgradeOwner(c,id,proof);
@@ -144,7 +147,7 @@ public sealed partial class RoverSecurity
                 var replacement=code==""?Replacement(old):code;
                 var identity=IdentityProof(c,id);
                 if(identity==null)return (IdentityMissing,"");
-                Save(id,CreateEntry(id,identity,replacement));
+                Save(id,CreateEntry(id,identity,replacement) with {Pilots=old.Pilots});
                 Remember(id,replacement);
                 return ("New PIN. Previous PIN disabled.",replacement);
             case "remove":
@@ -157,13 +160,22 @@ public sealed partial class RoverSecurity
 
     void Chat(ClientStructure c,string[] args)
     {
+        if(args.Length==3 && args[0] is ("!makepublic" or "!resetpin") &&
+           args[1].Length is >=8 and <=32 && args[1].All(Uri.IsHexDigit))
+        {
+            if(!args[2].Equals("confirm",StringComparison.OrdinalIgnoreCase))
+                Reply(c,"Invalid confirmation.","Usage",args[0],"ID confirm");
+            else PermissionChat(c,args);
+            return;
+        }
         if(!ValidateChat(c,args))return;
         string cmd=args[0];
         if(cmd=="!language"){SetLanguage(c,args);return;}
+        if(cmd is "!vessels" or "!pilots" or "!allow" or "!revoke"){PermissionChat(c,args);return;}
         if(cmd=="!pinhelp")
         {
             Reply(c,"!pinhelp COMMAND • !status","Status","• !lock [PIN]","Set PIN","• !unlock PIN","Unlock","• !resume","Resume control",
-                "• !showpin","Show PIN","• !changepin PIN","Change PIN","• !resetpin","Generate random PIN","• !makepublic confirm","Make public","• !language","Language");
+                "• !showpin","Show PIN","• !changepin PIN","Change PIN","• !resetpin","Generate random PIN","• !makepublic confirm","Make public","• !language","Language","• !vessels","Permissions");
             return;
         }
         var held=LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Take(2).ToArray();
@@ -189,6 +201,11 @@ public sealed partial class RoverSecurity
             if(args.Length==2 && (!locked || parked[id].Identity || !IsOwner(id,Derive(args[1].ToUpperInvariant()).Hash)))
             {Usage(c,cmd,"Invalid owner key.");return;}
             if(args.Length==2)proof=OwnerProof(c,id,args[1]);
+            if(proof==null && Trusted(c,id))
+            {
+                ChatResult(c,control?"Access granted until exit.":TakeControl(c,id,"",true));
+                return;
+            }
             if(proof==null){Reply(c,DenyOwner,"Contact the host.");return;}
             if(control && !Denied(c,id)){UpgradeOwner(c,id,proof);Reply(c,"Owner verified.","!status");return;}
             ChatResult(c,Operate(c,id,"owner","",proof).message);

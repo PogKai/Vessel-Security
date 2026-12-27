@@ -10,7 +10,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.11.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
 
 namespace Retooled.Security
 {
@@ -201,6 +201,7 @@ namespace Retooled.Security
                 state="offline";pending=digits=issued=confirm=feedback=setup=first="";
                 autoShown=false;localError=false;refresh=0;Focus(false);return;
             }
+            if(SecurityMenu.Managing){Focus(false);return;}
             if(SecurityMenu.OpenNext && id!=""){SecurityMenu.OpenNext=false;Open();}
             var guard=LockSystem.LockQuery.GetControlLockOwner(vessel.id)==guardName;
             if(guard && !autoShown){autoShown=true;Open();}

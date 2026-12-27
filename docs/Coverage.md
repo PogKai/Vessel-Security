@@ -1,4 +1,4 @@
-# Vessel Security 0.11.1 · Acceptance map
+# Vessel Security 0.12.0 · Acceptance map
 
 ```mermaid
 mindmap
@@ -31,6 +31,19 @@ mindmap
       Resume without PIN
       Remove protection
       Regain access after losing PIN
+      Permissions from space center or flight
+        List owned locks in chat and GUI
+        Allow an online pilot and revoke even if offline
+        Reset or clear parked locks
+        Keep pilot trust on PIN rotation and clear on ownership transfer
+    Admin
+      Sign in by host appointment or optional password
+      View protected vessels and piloted public craft
+      Separate owner from pilot and reveal available PIN for 30 seconds
+      Manage trusted pilots without interrupting control
+      Transfer or clear parked locks after confirmation
+      Separate player help and admin tips
+      End session on logout or disconnect or inactivity
     Multiplayer
       Spectate by default when locked
       Allow guest until exit
@@ -66,6 +79,9 @@ mindmap
         Give private syntax help before checking flight status
         Never echo a supplied PIN or key in an error
     Host
+      Appoint or revoke a connected admin
+      Offer terminal help and optionally a read-only reference
+      Rotate or disable shared credentials
       Persist salted verifier, encrypted PIN and owner fingerprint
       Recover to one verified player while parked
       Restore state on restart

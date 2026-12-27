@@ -44,7 +44,8 @@ public sealed partial class RoverSecurity
            !LockSystem.LockQuery.ControlLockBelongsToPlayer(id,c.PlayerName))return false;
         string name=EvaName(id);
         if(string.IsNullOrWhiteSpace(name))return false;
-        var eva=new Departure(id,name,now.AddSeconds(2),remove.AddToKillList,remove.Reason=="Kerbal boarded vessel",remove.GameTime);
+        bool boarding=remove.Reason=="Kerbal boarded vessel";
+        var eva=new Departure(id,name,now.AddSeconds(boarding?12:2),remove.AddToKillList,boarding,remove.GameTime);
         if(view.ReceivedUntil>now)
         {
             if(!view.ProtectedBoard)return false;

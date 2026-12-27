@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using KSP.Localization;
+using LmpClient;
+using LmpClient.Events;
+using LmpClient.Systems.ModApi;
+using LmpCommon.Enums;
+using UnityEngine;
+using static Retooled.Security.ClientLanguage;
+
+namespace Retooled.Security
+{
+    public sealed partial class SecurityMenu
+    {
+        const int Width=446,Id=0x52A5C2;
+        const string InputId="Retooled.RVS.manage";
+        static SecurityMenu Instance;
+        internal static bool Managing=>Instance!=null && Instance.showing;
+        string owner="",pilot="",parent="";
+        bool isPublic,consoleHelp;
+        readonly ConcurrentQueue<string> inbox=new ConcurrentQueue<string>();
+        Rect bounds;
+        bool showing,admin,more,occupied,input,authenticated;
+        string mode="",pending="",action="",target="",title="",notice="",password="",pin="";
+        string confirm="",choice="",who="";
+        string[] rows=Array.Empty<string>();
+        byte[] salt,challenge;
+        Task<string> proof;
+        int page,fleetPage;
+        float sent,expiry;
+        GameScenes scene;
+
+        void OnDestroy()
+        {
+            ModApiEvent.onModMessageReceived.Remove(ReceiveManagement);
+            GameEvents.onHideUI.Remove(CloseManagement);
+            CloseManagement();
+            if(Instance==this)Instance=null;
+        }
+
+        void CloseManagement()
+        {
+            consoleHelp=false;
+            showing=false;
+            expanded=false;
+            owner=pilot=parent="";
+            mode=pending=notice=password=pin=confirm=choice=who=target=title="";
+            salt=challenge=null;
+            proof=null;
+            rows=Array.Empty<string>();
+            if(input)InputLockManager.RemoveControlLock(InputId);
+            input=false;
+        }
+
+        void PlayerHelp()
+        {
+            CloseManagement();
+            if(Flight!=null)Flight.Close();
+            admin=authenticated=false;
+            showing=true;
+            scene=HighLogic.LoadedScene;
+            mode="help";
+        }
+
+        void OpenManagement(bool elevated)
+        {
+            CloseManagement();
+            if(Flight!=null)Flight.Close();
+            admin=elevated;
+            authenticated=false;
+            showing=true;
+            scene=HighLogic.LoadedScene;
+            page=fleetPage=0;
+            Request("list","0");
+        }
+
+        void ReceiveManagement(string name,byte[] bytes)
+        {
+            if(name==VesselPin.Management && bytes!=null && bytes.Length<=8192)
+                inbox.Enqueue(Encoding.ASCII.GetString(bytes));
+        }
+
+        void Request(string operation,string arg)
+        {
+            if(pending!="" || !showing)return;
+            pending=Guid.NewGuid().ToString("N");
+            action=operation;
+            sent=Time.realtimeSinceStartup;
+            confirm=pin=notice="";
+            var payload=string.Join("|",pending,operation,admin?"admin":"own",target,arg);
+            try{LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(VesselPin.Management,Encoding.ASCII.GetBytes(payload),false);}
+            catch(Exception){Error("Offline");}
+        }
+
+        void Error(string message)
+        {
+            pending=password=confirm=pin="";
+            mode="error";
+            notice=message;
+        }
+
+        void Login()
+        {
+            if(password=="" || proof!=null || challenge==null)return;
+            var key=password;
+            var seed=salt;
+            var nonce=challenge;
+            password="";
+            proof=Task.Run(()=>
+            {
+                using(var derive=new Rfc2898DeriveBytes(key,seed,210000,HashAlgorithmName.SHA256))
+                using(var mac=new HMACSHA256(derive.GetBytes(32)))
+                    return Convert.ToBase64String(mac.ComputeHash(nonce));
+            });
+        }
+
+        void Refresh()
+        {
+            if(target==""){page=fleetPage;Request("list",page.ToString());}
+            else Request("detail",page.ToString());
+        }
+
+        void SelectShip(string id,string label)
+        {
+            target=id;
+            title=label;
+            page=0;
+            Refresh();
+        }
+
+        void UpdateManagement()
+        {
+            if(showing && (MainSystem.NetworkState!=ClientState.Running || scene!=HighLogic.LoadedScene))
+                CloseManagement();
+            if(proof!=null && proof.IsCompleted)
+            {
+                var result=proof;
+                proof=null;
+                if(result.IsFaulted)Error("Login failed");
+                else Request("login",result.Result);
+            }
+            while(inbox.TryDequeue(out var text))
+            {
+                var f=text.Split('|');
+                if(!showing || pending=="" || f.Length<2 || f[0]!=pending)continue;
+                pending="";
+                try{Apply(f);}
+                catch(FormatException){Error("Retry");}
+            }
+            if(pending!="" && Time.realtimeSinceStartup-sent>8)Error("Check your connection and the server's RVS plugin.");
+            if(pin!="" && Time.realtimeSinceStartup>=expiry){pin="";if(mode=="pin")Refresh();}
+            bool typing=showing && mode=="challenge";
+            if(typing!=input)
+            {
+                input=typing;
+                if(typing)InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT|ControlTypes.CUSTOM_ACTION_GROUPS,InputId);
+                else InputLockManager.RemoveControlLock(InputId);
+            }
+        }
+
+        void Apply(string[] f)
+        {
+            mode=f[1];
+            switch(mode)
+            {
+                case "tips" when admin && authenticated:
+                    consoleHelp=f.Length==3 && f[2]=="host";
+                    return;
+                case "console" when admin && authenticated && consoleHelp && f.Length<=12:
+                    rows=new string[f.Length-2];
+                    Array.Copy(f,2,rows,0,rows.Length);
+                    return;
+                case "challenge" when f.Length==4:
+                    authenticated=false;
+                    salt=Convert.FromBase64String(f[2]);
+                    challenge=Convert.FromBase64String(f[3]);
+                    target=password=title="";
+                    page=fleetPage=0;
+                    return;
+                case "list" when f.Length>=3:
+                case "detail" when f.Length>=7:
+                    authenticated=admin;
+                    more=f[2]=="1";
+                    occupied=mode=="detail" && f[3]=="1";
+                    isPublic=mode=="detail" && f[3]=="2";
+                    if(mode=="detail")
+                    {
+                        owner=Encoding.UTF8.GetString(Convert.FromBase64String(f[4]));
+                        pilot=Encoding.UTF8.GetString(Convert.FromBase64String(f[5]));
+                        parent=f[6];
+                    }
+                    int start=mode=="list"?3:7;
+                    rows=new string[f.Length-start];
+                    Array.Copy(f,start,rows,0,rows.Length);
+                    rows=Array.FindAll(rows,x=>x!="");
+                    if(rows.Length>5)throw new FormatException();
+                    return;
+                case "ok":
+                    if(action=="logout"){CloseManagement();return;}
+                    bool signedIn=action=="login";
+                    if(action=="clear" || signedIn){page=fleetPage=0;target=title=owner=pilot=parent="";}
+                    Refresh();
+                    if(!signedIn)notice="Saved";
+                    return;
+                case "pin" when f.Length==3 && VesselPin.Valid(f[2]):
+                    if(action=="show")mode="detail";
+                    pin=f[2];expiry=Time.realtimeSinceStartup+30;return;
+                default:Error(f.Length==3?f[2]:"Retry");return;
+            }
+        }
+
+        void OnGUI()
+        {
+            if(!showing)return;
+            int height=mode=="help" || mode=="tips" || mode=="console"?385:mode=="detail"?(isPublic?220:476):mode=="list"?324:204;
+            if(bounds.width==0)bounds=new Rect((Screen.width-Width)/2,Screen.height/2-180,Width,height);
+            bounds.height=height;
+            bounds.x=Mathf.Clamp(bounds.x,0,Mathf.Max(0,Screen.width-Width));
+            bounds.y=Mathf.Clamp(bounds.y,0,Mathf.Max(0,Screen.height-height));
+            var skin=GUI.skin;
+            try
+            {
+                GUI.skin=LmpLook.Current;
+                bounds=GUI.Window(Id,bounds,DrawManagement,"LMP - "+T(mode=="help"?"Help":admin?"Admin":"Permissions"));
+            }
+            finally{GUI.skin=skin;}
+        }
+
+        static void Label(int x,int y,int width,string text,int h=28)
+        {
+            var style=new GUIStyle(GUI.skin.label){richText=false,wordWrap=h>30,clipping=TextClipping.Clip,alignment=TextAnchor.MiddleLeft};
+            GUI.Label(new Rect(x,y,width,h),text,style);
+        }
+        static bool Button(int x,int y,int w,string label,bool danger=false)
+        {
+            var style=new GUIStyle(danger?LmpLook.Danger:GUI.skin.button){richText=false,wordWrap=false};
+            var content=new GUIContent(label);
+            if(style.fontSize==0)style.fontSize=13;
+            while(style.fontSize>10 && style.CalcSize(content).x>w-4)style.fontSize--;
+            return GUI.Button(new Rect(x,y,w,29),content,style);
+        }
+        void Ask(string operation,string arg="",string name="")
+        {
+            pin="";
+            confirm=operation;choice=arg;who=name;
+        }
+        string Prompt()=>confirm=="reset"?"Generate a replacement PIN? The current PIN will stop working.":
+            confirm=="clear"?"Remove protection? Anyone can take control after you leave.":
+            confirm=="recover"?"Transfer ownership":"Revoke";
+
+        void DrawHelp()
+        {
+            if(mode=="console")
+            {
+                Label(16,29,410,T("Server console"));
+                for(int i=0;i<rows.Length;i++)Label(16,57+26*i,410,rows[i]);
+                if(Button(16,335,193,T("Back")))Request("tips","");
+                if(Button(225,335,205,T("Log out")))Request("logout","");
+                return;
+            }
+            if(mode=="tips")
+            {
+                Label(16,33,410,T("Admin")+"  /  "+T("Help"));
+                if(consoleHelp && Button(220,33,210,T("Server console"))){Request("console","");return;}
+                Label(16,70,410,T("Admins can see the owner, pilot and PIN. Showing a PIN does not grant control."),76);
+                Label(16,150,410,T("Transfer only parked vessels to an online player. This replaces the PIN and clears trusted pilots."),76);
+                Label(16,231,410,T("Log out when finished. Admin access expires after 15 minutes of inactivity."),72);
+                if(Button(16,335,193,T("Back")))Refresh();
+                if(Button(225,335,205,T("Log out")))Request("logout","");
+                return;
+            }
+            Label(16,32,412,T("Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),55);
+            Label(16,91,412,"!lock 0123     "+T("Set PIN"));
+            Label(16,120,412,"!unlock 0123     "+T("Unlock"));
+            Label(16,149,412,"!resume     "+T("Resume control"));
+            Label(16,178,412,"!status     "+T("Status")+"     •     !pinhelp     "+T("Help"));
+            Label(16,209,412,T("Permissions")+"     •     !vessels     •     !pilots ID");
+            Label(16,238,412,"!allow ID PLAYER     •     !revoke ID PLAYER");
+            Label(16,269,412,T("Never send digits alone.")+" "+T("Save privately. Share only the PIN."),56);
+            if(Button(16,335,193,T("Close")))CloseManagement();
+            if(Button(225,335,205,T("Permissions")))OpenManagement(false);
+        }
+
+        void DrawManagement(int unused)
+        {
+            if(LmpLook.Close(Width)){CloseManagement();return;}
+            GUI.DragWindow(new Rect(0,0,Width-30,25));
+            if(pending!="" || proof!=null){Label(16,48,410,T("Checking..."));return;}
+            if(mode=="help" || mode=="tips" || mode=="console")
+            {
+                DrawHelp();
+                return;
+            }
+            if(mode=="challenge")
+            {
+                Label(16,36,412,T("Admin password"));
+                password=GUI.PasswordField(new Rect(16,70,412,30),password,'*',128);
+                if(Button(16,118,200,T("Cancel")))CloseManagement();
+                if(Button(225,118,203,T("Log in")) || (Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Return))Login();
+                return;
+            }
+            if(mode=="error" || mode=="pin")
+            {
+                Label(16,40,410,mode=="pin"?T("New PIN")+"   "+pin+"\n"+T("Save privately. Share only the PIN."):T(notice),68);
+                if(Button(16,134,200,T("Close")))CloseManagement();
+                else if(Button(225,134,203,T(mode=="pin"?"Continue":"Retry")))OpenManagement(admin);
+                return;
+            }
+            bool detail=mode=="detail";
+            Label(16,32,detail?277:195,detail?title:T(admin?"Vessels":"My vessels"));
+            if(!detail && Button(214,32,88,T("Help")))
+            {
+                if(admin)Request("tips","");else PlayerHelp();
+                return;
+            }
+            if(admin && authenticated && Button(308,32,122,T("Log out"))){Request("logout","");return;}
+            if(confirm!="")
+            {
+                Label(16,74,410,T(Prompt())+(who==""?"":"  "+who),58);
+                if(confirm=="recover")Label(16,138,410,T("Reset PIN")+" • "+T("Revoke")+" "+T("Trusted pilots"));
+                if(Button(16,182,200,T("Cancel")))confirm="";
+                if(Button(225,182,203,T("Confirm"),true))Request(confirm,choice);
+                return;
+            }
+            if(detail)
+            {
+                Label(16,62,410,"ID  "+target.ToUpperInvariant());
+                Label(16,88,255,T("Owner")+"   "+(isPublic?"—":owner==""?T("Unavailable"):owner));
+                Label(16,114,255,T("Pilot")+"   "+(pilot==""?"—":pilot));
+                if(isPublic)
+                {
+                    Label(277,90,154,T("Public"));
+                    if(Button(16,157,126,T("Back"))){target=title="";Refresh();}
+                    return;
+                }
+                if(admin)
+                {
+                    if(Button(277,89,154,T(pin==""?"Show PIN":"Hide PIN")))
+                    {
+                        if(pin=="")Request("show","");else pin="";
+                        return;
+                    }
+                    Label(283,118,140,pin==""?"••••":pin);
+                }
+                Label(16,147,410,T("Trusted pilots")+"  •  "+T(occupied?"In use":"Locked")+
+                    (parent.Length==32?"  •  "+T("Parent")+" "+parent.Substring(0,8).ToUpperInvariant():""));
+            }
+            int y=detail?181:68;
+            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":"No vessel confirmed."));
+            foreach(string row in rows)
+            {
+                string[] f=row.Split(',');
+                if(f.Length!=3)continue;
+                string name;
+                try{name=Encoding.UTF8.GetString(Convert.FromBase64String(detail?f[0]:f[1]));}
+                catch(FormatException){continue;}
+                if(!detail)
+                {
+                    if(f[0].Length!=32)continue;
+                    if(name.StartsWith("#autoLOC_"))name=Localizer.Format(name);
+                    if(name=="")name=T("Unnamed vessel");
+                    var label=name+"  ·  "+f[0].Substring(0,8).ToUpperInvariant();
+                    if(Button(14,y,304,label)){SelectShip(f[0],label);return;}
+                    Label(326,y,112,T(f[2]=="2"?"Public":f[2]=="1"?"In use":"Locked"));
+                }
+                else
+                {
+                    bool trusted=f[1]=="1";
+                    Label(16,y,admin?161:265,name);
+                    int x=admin?180:284;
+                    if(Button(x,y,admin?103:147,T(trusted?"Revoke":"Allow")))
+                    {
+                        if(trusted)Ask("revoke",f[0],name);else Request("allow",f[0]);
+                        return;
+                    }
+                    if(admin && !occupied && f[2]=="1" && Button(288,y,144,T("Transfer ownership")))
+                    {Ask("recover",f[0],name);return;}
+                }
+                y+=34;
+            }
+            y=detail?357:245;
+            if(detail && Button(14,y,114,T("Back"))){target=title="";Refresh();return;}
+            if(Button(134,y,113,T("Refresh"))){Refresh();return;}
+            if(page>0 && Button(260,y,46,"‹")){page--;if(!detail)fleetPage=page;Refresh();return;}
+            Label(317,y,50,(page+1).ToString());
+            if(more && Button(381,y,50,"›")){page++;if(!detail)fleetPage=page;Refresh();return;}
+            if(detail && !occupied)
+            {
+                if(!admin && Button(14,395,201,T("Reset PIN")))Ask("reset");
+                if(Button(222,395,209,T("Make public"),true))Ask("clear");
+            }
+            Label(16,(int)bounds.height-39,414,T(notice));
+        }
+    }
+}

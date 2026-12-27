@@ -40,7 +40,7 @@ public sealed partial class RoverSecurity
            device.Equals("n/a",StringComparison.OrdinalIgnoreCase) ||
            device.Equals("unsupported",StringComparison.OrdinalIgnoreCase)) return null;
         var input=Encoding.UTF8.GetBytes($"RVS owner v1\0{id:N}\0{name}\0{device}");
-        return Derive(Convert.ToHexString(HMACSHA256.HashData(identityKey,input)));
+        return Derive(Convert.ToHexString(HMACSHA256.HashData(identityKey,input))) with {Name=name};
     }
 
     void UpgradeOwner(ClientStructure c,Guid id,Proof legacy)
@@ -51,6 +51,6 @@ public sealed partial class RoverSecurity
         if(owner==null)return;
         var pin=ReadPin(id,old,legacy);
         if(old.SealedPin!=null && pin=="")return;
-        Save(id,pin=="" ? old with {Owner=owner.Hash,Identity=true,Source=null} : CreateEntry(id,owner,pin));
+        Save(id,pin=="" ? old with {Owner=owner.Hash,Identity=true,Source=null,Details=SealDetails(id,c.PlayerName,"")} : CreateEntry(id,owner,pin));
     }
 }

@@ -1,6 +1,22 @@
-# Validation for 0.11.1
+# Validation for 0.12.0
 
-## Live runs on LMP 0.29.2
+## Mixed-client flight on LMP 0.29.2
+
+Two secondary Retooled clients connected to an isolated server on one computer. One used the panel and one used standard LMP chat. A local helper invoked game actions and menu handlers. The checks covered the following behaviors.
+
+| Scenario | Result |
+| --- | --- |
+| Help | The server terminal printed the host reference. The player help window, admin tips and authorized console reference rendered separately. |
+| Sign-in | The panel rejected a wrong password and accepted the configured one. A host appointment enabled the console reference after logout. Logging out again returned the admin window to the password prompt. |
+| Active craft | The panel distinguished the owner from a different pilot. The revealed PIN matched the four-digit test value, including its leading zero. The server rejected an admin clear while occupied. |
+| Trusted pilot | The chat player resumed without a PIN and could neither view the PIN nor make the craft public. Revocation left the pilot seated until departure. |
+| Boarding | After EVA and boarding, the untrusted player stayed in spectator mode, received a private prompt, failed to resume and received E01 for a wrong PIN. A correct retry worked. Both clients reported one Kerbal aboard. |
+| Remote management | While spectating, the owner reset the parked lock. Admin transfer removed it from the previous owner's list. Only the recipient received the private replacement PIN. Admin removal while parked restored public access. |
+| Privacy | The only two public chat entries were a bare number and an altitude. The other player saw no commands, PINs or private errors in the monitored chat. |
+
+The final build removes a redundant save notice on login and uses a localized vessel label with the short ID in chat when KSP supplies a localization token. These display changes were built and regression tested after the flight. The run used scripted menu actions and visual checks, leaving manual clicks and keyboard focus outside this test.
+
+## Earlier live runs on 0.11.1
 
 The two secondary Retooled installations used different LMP names on one machine. The owner had the optional panel. The guest used LMP chat. A local helper triggered KSP actions and recorded vessel, input and crew state. It is excluded from both packages.
 
@@ -15,8 +31,9 @@ The two secondary Retooled installations used different LMP names on one machine
 
 ## Automated checks
 
-All 32 groups passed against isolated LMP queues and temporary universes.
+All 40 groups passed against isolated LMP queues and temporary universes.
 
+- 1,050 interleaved management requests from one admin and 15 other players. Separate checks covered simultaneous admins, appointment, selective revocation, disconnect, expiration, password reload, terminal help, guest refusal, restart and stale selections.
 - 2,400 requests across 24 simulated connections, eight vessels and three device IDs. Each connection received its own replies.
 - Eight races with 24 correct PIN submissions produced one pilot each. A burst of 24 incorrect PINs allowed an immediate correct retry.
 - 100 boarding attempts and 100 docking attempts produced one correction and private prompt per burst. Another 800 mixed events from 20 connections left protected records unchanged.

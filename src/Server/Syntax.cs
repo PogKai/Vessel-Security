@@ -7,6 +7,10 @@ public sealed partial class RoverSecurity
     const string UnknownCommand="Unknown command. Please try again.";
     static (string usage,string purpose,int min,int max) Spec(string cmd)=>cmd switch
     {
+        "!vessels"=>("!vessels [PAGE]","Permissions",0,1),
+        "!pilots"=>("!pilots ID [PAGE]","Trusted pilots",1,2),
+        "!allow"=>("!allow ID PLAYER","Allow",2,64),
+        "!revoke"=>("!revoke ID PLAYER","Revoke",2,64),
         "!status"=>("!status","Status",0,0),
         "!lock"=>("!lock [PIN]","Set PIN",0,1),
         "!unlock"=>("!unlock PIN","Unlock",1,1),
@@ -31,6 +35,11 @@ public sealed partial class RoverSecurity
             "!pinhelp"=>"!pinhelp unlock",
             _=>spec.purpose
         };
+        if(reason==null && cmd is ("!resetpin" or "!makepublic"))
+        {
+            Reply(c,spec.purpose,"•","Usage",spec.usage,"• !vessels •",cmd,"ID confirm");
+            return;
+        }
         if(cmd=="!drive")detail="ID = 8–32 (0–9, A–F) • "+Local(c,detail)+" • !status • !unlock PIN";
         if(cmd=="!lock" || cmd=="!resetpin")
         {

@@ -3,6 +3,7 @@ using static Retooled.Security.ClientLanguage;
 using HarmonyLib;
 using LmpClient;
 using LmpClient.Base;
+using LmpClient.Events;
 using LmpClient.Windows.Status;
 using LmpCommon.Enums;
 using UnityEngine;
@@ -29,7 +30,7 @@ namespace Retooled.Security
     }
 
     [KSPAddon(KSPAddon.Startup.MainMenu,true)]
-    public sealed class SecurityMenu : MonoBehaviour
+    public sealed partial class SecurityMenu : MonoBehaviour
     {
         internal static Panel Flight;
         internal static bool Installed, OpenNext;
@@ -40,6 +41,9 @@ namespace Retooled.Security
         void Awake()
         {
             DontDestroyOnLoad(this);
+            Instance=this;
+            ModApiEvent.onModMessageReceived.Add(ReceiveManagement);
+            GameEvents.onHideUI.Add(CloseManagement);
             if(Installed)return;
             try
             {
@@ -57,12 +61,14 @@ namespace Retooled.Security
         }
         void Update()
         {
+            UpdateManagement();
             if(MainSystem.NetworkState!=ClientState.Running)expanded=OpenNext=false;
             if(HighLogic.LoadedSceneIsFlight)expanded=false;
         }
         static bool InFlight=>Flight!=null && Flight.Ready;
         internal static void Toggle()
         {
+            if(Instance!=null && Instance.showing){Instance.CloseManagement();return;}
             if(!InFlight){expanded=!expanded;return;}
             if(Flight.Visible)Flight.Close();
             else Flight.Open();
@@ -72,8 +78,16 @@ namespace Retooled.Security
             if(MainSystem.NetworkState!=ClientState.Running)return;
             if(button==null || buttonLanguage!=Current){buttonLanguage=Current;button=LmpLook.Security;}
             bool inFlight=InFlight;
-            bool open=inFlight?Flight.Visible:expanded;
+            bool open=Instance.showing || (inFlight?Flight.Visible:expanded);
             if(GUILayout.Toggle(open,button,GUI.skin.button,GUILayout.Height(29))!=open)Toggle();
+            if(open)
+            {
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(T("Permissions"),GUILayout.Height(26)))Instance.OpenManagement(false);
+                if(GUILayout.Button(T("Admin"),GUILayout.Height(26)))Instance.OpenManagement(true);
+                if(GUILayout.Button(new GUIContent("?",T("Help")),GUILayout.Width(27),GUILayout.Height(26)))Instance.PlayerHelp();
+                GUILayout.EndHorizontal();
+            }
             if(!inFlight && expanded)
             {
                 GUILayout.BeginVertical(GUI.skin.box);

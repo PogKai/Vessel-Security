@@ -1,6 +1,7 @@
 internal static class VesselPin
 {
     internal const string Channel = "Retooled.RVS.3";
+    internal const string Management = "Retooled.RVS.Manage";
     internal const int Length = 4;
     internal static bool Valid(string value)
     {

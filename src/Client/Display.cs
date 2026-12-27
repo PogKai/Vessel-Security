@@ -106,7 +106,7 @@ namespace Retooled.Security
                 do{content.text=name.Substring(0,--n)+"...";}while(n>0 && nameStyle.CalcSize(content).x>Span-20);
             }
             GUI.Label(new Rect(20,34,260,25),content,nameStyle);
-            var title=state=="public"?"Public":state=="owner"?"Protected":state=="mine"?"Protected":
+            var title=state=="trusted"?"Trusted pilot":state=="public"?"Public":state=="owner"?"Protected":state=="mine"?"Protected":
                 state=="locked" || state=="reset"?"Locked":state=="guest"?"Guest access":state=="legacy"?"Shared PIN":
                 state=="watch"?"In use":state=="offline"?"Offline":state=="sync"?"Waiting":"Checking...";
             LocalLabel(new Rect(20,59,132,24),title,state=="owner" || state=="mine" || state=="guest"?LmpLook.Good:detail);
@@ -185,6 +185,7 @@ namespace Retooled.Security
         {
             switch(state)
             {
+                case "trusted":Note("Trusted pilot");Line(148,"Resume control","owner");break;
                 case "mine":Note("You own this vessel. Resume without a PIN.");Line(148,"Resume control","owner");break;
                 case "watch":Note("Another pilot has control. Wait for them to leave.");Line(148,"Spectate","close");break;
                 case "sync":Note("No active pilot. Wait for LMP to sync before requesting control.");Line(148,"Request control","control");break;

@@ -70,7 +70,7 @@ public sealed partial class RoverSecurity
     void Inherit(Guid from,Guid to)
     {
         var source=parked[from];
-        Save(to,source with {Source=source.Source??from});
+        Save(to,source with {Source=source.Source??from,Pilots=null});
         Reserve(to);
     }
 
