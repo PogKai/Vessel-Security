@@ -448,7 +448,7 @@ namespace VesselSecurity
                     (parent.Length==32?"  •  "+T("Parent")+" "+parent.Substring(0,8).ToUpperInvariant():""));
             }
             int y=detail?181:68;
-            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":admin?"No vessel confirmed.":"Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),68);
+            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":admin?"No vessels on this page.":"Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),68);
             foreach(string row in rows)
             {
                 string[] f=row.Split(',');

@@ -1,3 +1,17 @@
+# Vessel Security 0.14.0
+
+Two automated secondary Retooled installations connected to an isolated LMP 0.29.2 server on one PC. Rowan had the GUI. Quinn used standard LMP chat. Test actions used game methods and the LMP chat sender. The flight series included full client and server restarts.
+
+- A simultaneous request gave control to one pilot. The first build returned a misleading missing-argument message during a pilot change. The revised build reported the occupied vessel, pending sync and existing control correctly. A parked guest still needs a PIN.
+- Quinn boarded from EVA and received a private prompt in spectator mode. Wrong PINs kept control blocked. After authorization the two clients agreed on one occupant. During a later orbital EVA the chat-only client again needed authorization to resume. Trust revocation applied on exit.
+- At 130 km a protected vessel separated. Its probe accepted the inherited PIN and the two users could pilot separate craft. Early approach attempts failed when the probe left physics range. Test automation was corrected to use local physics velocity.
+- At 193 km the GUI client used an automated approach with KSP docking ports. The chat-only client stayed connected at the space center. Both ports reported docked. The protected craft kept its owner. After undocking the server stored two two-part craft with two protected IDs. The owner reset the parked probe PIN separately.
+- The host removed protection without ejecting the pilot. Admin and host password changes survived a restart. The empty admin list now reports an empty page. Private unlock help was requested in all 14 languages. Sampled chat showed ordinary numbers on both clients and no public commands or PINs.
+- An isolated 0.13.1 test save retained the same lock file hashes when LMP ran without the plugin. Reinstalling 0.14.0 restored owner, trusted pilot and rotated PIN behavior.
+- The final build passed 42 regression groups, 100 chat requests across three queues and guided terminal tests. A separate accelerated test exercised 1,000 synthetic records on the initial candidate.
+
+The tests used loopback, scripted input and short flights. They do not cover internet latency, independent computers or an overnight session. Other installed mods logged exceptions, including first-person EVA and rendering plugins. A spectator briefly reported a stale crew count during a split. The crew was present in the part and saved vessel records and the count was correct after reloading.
+
 # Vessel Security 0.13.1
 
 This server maintenance release saves expired vessel records in one batch. It keeps the existing file format and client protocol.

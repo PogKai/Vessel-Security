@@ -179,8 +179,16 @@ public sealed partial class VesselSecurityPlugin
         }
         if(args[0]=="!unlock" && args.Length==1)
         {
-            var selected=Watching(c,out _);
-            if(selected!=Guid.Empty && (OwnerProof(c,selected)!=null || Trusted(c,selected)))
+            var selected=Watching(c,out var busy);
+            if(busy){Reply(c,"Vessel",Short(selected),"Another pilot has control. Wait for them to leave.");return;}
+            if(selected==Guid.Empty)
+            {
+                if(LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Any())
+                    Reply(c,"Already controlling a vessel.","!status");
+                else Reply(c,"No vessel confirmed.","Wait for sync and try again.","!status");
+                return;
+            }
+            if(OwnerProof(c,selected)!=null || Trusted(c,selected))
                 args[0]="!resume";
         }
         if(!ValidateChat(c,args))return;

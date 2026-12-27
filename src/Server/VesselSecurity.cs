@@ -19,7 +19,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.13.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.14.0.0")]
 
 public sealed partial class VesselSecurityPlugin : LmpPlugin
 {
