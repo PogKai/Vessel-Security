@@ -57,13 +57,13 @@ Share the admin password only with people you trust to see **every protected PIN
 
 ## Upgrading to Vessel Security
 
+**Check for old DLLs first.** Merging folders leaves older plugins with different names in place. Stop KSP and LMP, back up the universe and move any `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` and `Plugins/RVS.dll` outside the game and server. Leave `RetooledSecurity/PluginData/Keys` and `Universe/RVS` in place. Install the new files using the same drag-and-drop steps as a fresh install.
+
 **From the first 0.5.0 package** — Stop the server and KSP. Replace the server DLL for the greeting and the client DLL for the Host toggle. Keep the existing universe and settings.
 
 **From internal builds 0.13.x, 0.14.0 or 1.0.0-rc.1** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
 
 **Server upgrade** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
-
-**From older versions** — Stop KSP and the server. Back up the complete universe. Replace the old server plugin **Plugins/RVS.dll** with **Plugins/VesselSecurity.Server.dll**. Players upgrading the GUI should remove the old **GameData/RetooledSecurity/Plugins/RetooledSecurity.dll** and install **GameData/VesselSecurity/Plugins/VesselSecurity.dll**. Keep any older PluginData/Keys directory. Do not load both versions together.
 
 Leave **Universe/RVS** in place. The server still reads the existing lock records, identity key and password verifiers there. The previous terminal prefix remains compatible. The server ignores any leftover admin.txt file. Remove it privately after checking the saved login. If a password was only in that file, set it in the interactive terminal.
 

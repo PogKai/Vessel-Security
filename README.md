@@ -39,14 +39,14 @@ Park a rover on the Mun, log off and come back tomorrow. Give a friend permissio
 
 The **server plugin** enforces the same locks for everyone. The **in-game menu** comes with the mod. Players who join without installing it can use LMP chat.
 
-Download and extract **Vessel-Security-0.5.0.zip** to a temporary folder. Open the extracted folder and use the files for your role.
+Extract **Vessel-Security-0.5.0.zip** to a temporary folder. Open the extracted folder. If you’re upgrading from RetooledSecurity, [remove the old DLL first](docs/Hosting.md#upgrading-to-vessel-security) and keep your Keys folder.
 
-| I’m a… | Open after extracting | Drag this folder | Drop it here |
+| Role | Open after extracting | Drag this folder | Drop it here |
 |---|---|---|---|
 | **Player** | `Players` | `GameData` | KSP folder containing `KSP_x64.exe` |
 | **Host** | `Hosts` | `Plugins` | LMP server folder containing the existing `Plugins` folder |
 
-**Merge folders and keep existing files.** Drop into the parent folder to avoid `GameData/GameData` or `Plugins/Plugins`. If your file manager only offers to replace the entire folder, open both folders and copy the contents instead.
+**Merge folders and keep existing files.** Leave the outer `Players` and `Hosts` folders in the extracted ZIP directory. Drop into the parent folder to avoid `GameData/GameData` or `Plugins/Plugins`. If your file manager only offers to replace the entire folder, open both folders and copy the contents instead.
 
 - **Players** — Close KSP first. Keep your existing LMP and compatible Harmony installation. Open **LMP → Vessel Security** in flight.
 - **Hosts** — Stop LMP and back up the entire universe first. Restart after copying and look for `Vessel Security ready`. If you also play, follow the player step on your gaming PC.
@@ -102,6 +102,8 @@ Type `/vs` in the **server terminal** and choose **Passwords**. Set a private ho
 - **Admin** manages the fleet, trusted pilots and ownership recovery.
 - **Admin → Host** controls passwords, sessions and the private welcome message. The greeting points players to `!help` once per connection by default.
 - **`/vs help`** prints the [terminal commands](docs/Commands.md#server-terminal). Keep the entire `Universe/RVS` folder with your universe backup.
+
+<img src="docs/images/host.png" alt="Host screen showing the password controls and the enabled Welcome message switch" width="462">
 
 <br>
 

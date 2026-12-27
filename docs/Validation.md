@@ -2,7 +2,20 @@
 
 **Vessel Security 0.5.0 · LunaMultiplayer 0.29.2 · Windows**
 
-Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The flight tests used internal build 1.0.0-rc.1. The private greeting and Host toggle were added after those flights. Their checks used simulated LMP sessions and the terminal menu. In-game delivery timing and the updated Host layout still need live verification.
+We downloaded the public 0.5.0 ZIP and installed it on a fresh LMP server with no saved locks. Two isolated copies of the secondary Retooled installations ran on the same Windows PC over loopback. One had the GUI, the other used standard LMP chat. Local automation drove game actions and recorded LMP state. We also reviewed the rendered Host screen and its command reference.
+
+## Fresh install and mixed clients
+
+| Check | Observed result |
+| --- | --- |
+| New server | The terminal reported Vessel Security ready. Both passwords were set through the hidden prompts in `/vs password`. |
+| Welcome enabled | Each client received one private greeting on its first connection. Changing scenes did not repeat it. |
+| Host controls | Signing in as admin and then host opened the Host menu. The welcome toggle saved immediately. The terminal reported the same setting. Logging out and entering a wrong admin password denied access. |
+| Welcome disabled | The chat-only client reconnected without a greeting. Private `!help` and typo corrections still worked. Turning greetings back on restored one greeting on the next connection. |
+| Rover handoff | The GUI pilot set a four-digit PIN. The other player spectated while the pilot drove. After departure a wrong PIN returned E01 and the correct PIN granted control. |
+| Chat privacy | A standalone four-digit message reached both clients. No tested PIN command appeared in the other player’s public chat. |
+
+The documentation update after this test kept both DLLs byte-for-byte identical. Earlier orbital, EVA and separation checks below used internal build 1.0.0-rc.1.
 
 ## Installation checks
 
@@ -15,7 +28,7 @@ Both folders in the 0.5.0 ZIP were merged into separate test directories with ex
 
 [Installation instructions](README.md) · [Troubleshooting](Guide.md#troubleshooting)
 
-## Server compatibility
+## Earlier server compatibility checks
 
 | Configuration | Result |
 | --- | --- |

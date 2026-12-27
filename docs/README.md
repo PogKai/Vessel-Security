@@ -4,6 +4,13 @@ Kerbal Space Program · LunaMultiplayer 0.29.2 · Prerelease
 
 Extract Vessel-Security-0.5.0.zip to a temporary folder first. Open the extracted folder. Choose the steps below for your role. A host who also plays follows both sets of steps.
 
+## Upgrading from RetooledSecurity?
+
+With KSP and LMP closed, move only the old DLLs out of their plugin folders before installing. Keep the old PluginData/Keys folder and the server’s Universe/RVS folder.
+
+- Player copy to remove if present — GameData/RetooledSecurity/Plugins/RetooledSecurity.dll
+- Server copy to remove if present — Plugins/RVS.dll
+
 ## Players
 
 1. Close KSP. Keep your existing LMP and compatible Harmony installation.
@@ -27,7 +34,7 @@ Extract Vessel-Security-0.5.0.zip to a temporary folder first. Open the extracte
 
 ## Keep your other mods
 
-Drop GameData or Plugins into its parent folder. If asked to replace the whole folder, cancel and copy only the contents into the matching folder. Replace only an older Vessel Security file. Avoid GameData/GameData or Plugins/Plugins.
+Drag only GameData or Plugins. Leave the Players and Hosts folders behind. If asked to replace the whole folder, cancel and copy only the contents into the matching folder. Replace only an older Vessel Security file. Avoid GameData/GameData or Plugins/Plugins.
 
 ## Joining without the mod
 
