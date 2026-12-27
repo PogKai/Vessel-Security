@@ -179,11 +179,11 @@ public sealed partial class VesselSecurityPlugin
             var response=CheckSession(c,view,action,arg,host);
             if(response!=null)return response;
         }
-        if(host && action is ("staff" or "dismiss" or "password" or "hostpassword" or "disable"))
+        if(host && action is ("staff" or "welcome" or "dismiss" or "password" or "hostpassword" or "disable"))
             return HostManagement(c,view,action,arg);
         if(action=="tips" && admin)return host?"tips|host":"tips";
         if(action=="console" && host)
-            return "console|/vs|/vs password|/vs admins|/vs vessels|/vs help";
+            return "console|/vs|/vs password|/vs admins|/vs vessels|/vs help|/vs welcome";
         if(action is "list" or "detail")
         {
             if(!int.TryParse(arg,out int page) || page<0 || page>100000)return "error|Retry";

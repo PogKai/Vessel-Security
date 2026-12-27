@@ -5,6 +5,22 @@ using Server.Client;
 
 public sealed partial class VesselSecurityPlugin
 {
+    bool welcomeEnabled;
+    string WelcomeOffPath=>Path.Combine(Path.GetDirectoryName(path),"welcome.off");
+
+    bool SetWelcome(string value)
+    {
+        if(value is not ("on" or "off"))return false;
+        try
+        {
+            if(value=="on")File.Delete(WelcomeOffPath);
+            else File.WriteAllText(WelcomeOffPath,"");
+            welcomeEnabled=value=="on";
+            return true;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
+    }
+
     string HostPath=>Path.Combine(Path.GetDirectoryName(path),"host-password.key");
     byte[] hostKey,hostSalt;
 
@@ -50,12 +66,17 @@ public sealed partial class VesselSecurityPlugin
                 .OrderBy(x=>x.PlayerName).Skip(page*PageSize).Take(PageSize+1).ToArray();
             view.Staff=users.Take(PageSize).ToDictionary(x=>x.PlayerName);
             var rows=view.Staff.Values.Select(x=>Encode(x.PlayerName)+",1");
-            return string.Join("|","staff",users.Length>PageSize?"1":"0",adminKey==null?"0":"1","0",string.Join("|",rows));
+            return string.Join("|","staff",users.Length>PageSize?"1":"0",adminKey==null?"0":"1",welcomeEnabled?"on":"off",string.Join("|",rows));
         }
         if(view.Staff==null)return "error|Retry";
         var staff=view.Staff;
         view.Staff=null;
-        if(action is "password" or "hostpassword")
+        if(action=="welcome")
+        {
+            if(arg is not ("on" or "off"))return "error|Retry";
+            if(!SetWelcome(arg))return "error|Storage error.";
+        }
+        else if(action is "password" or "hostpassword")
         {
             var record=Convert.FromBase64String(arg);
             if(record.Length!=48)return "error|Retry";

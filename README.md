@@ -16,6 +16,8 @@ Park a rover on the Mun, share it with a friend, and come back to it later. Vess
 
 Use [Vessel-Security-0.5.0.zip](https://github.com/PogKai/Vessel-Security/releases/download/v0.5.0/Vessel-Security-0.5.0.zip) for installation. GitHub’s source archive contains the C# source. Existing installations should follow the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security).
 
+By default, a private **[Vessel Security]** message points you to `!help` and the LMP menu once per connection. Hosts can turn it off. You can still use `!help` without a greeting.
+
 ## Protect your first vessel
 
 1. Open **LMP → Vessel Security** while flying a public craft.
@@ -44,9 +46,13 @@ Send `!help` in LMP chat. **Wait for a private [Vessel Security] reply before en
 
 Type `/vs` in the server terminal. Choose **Passwords** to set the host and shared admin passwords. Give the admin password only to people you trust with **all protected PINs**. Keep the host password private. Open **Admin → Host** to change settings in game.
 
+Use **Admin → Host → Welcome message** to switch greetings on or off. In the server terminal, use `/vs welcome` to check the setting and `/vs welcome off` or `/vs welcome on` to change it.
+
 Back up the **entire universe**, including `Universe/RVS`. The database and identity key belong together. Uninstalling the mod from a player’s game leaves protection in place. Removing the server plugin disables protection for everyone.
 
 ![Host controls for passwords and shared access in the LMP menu](docs/images/host.png)
+
+*The current Host menu also includes Welcome message below Host password.*
 
 ## Multiplayer limits
 

@@ -19,8 +19,8 @@ public sealed partial class VesselSecurityPlugin
         new("vessels","makepublic","Remove protection. The current pilot keeps control.")
     };
 
-    static readonly string[] Sections={"password","admins","vessels","help"};
-    static readonly string[] SectionLabels={"Passwords","Admin sessions","Vessels","Help"};
+    static readonly string[] Sections={"password","admins","vessels","help","welcome"};
+    static readonly string[] SectionLabels={"Passwords","Admin sessions","Vessels","Help","Welcome message"};
 
     bool ResolveVessel(string text,out Guid id)
     {
@@ -84,6 +84,12 @@ public sealed partial class VesselSecurityPlugin
             action=Sections[choice];
         }
         if(action=="help"){HostHelp();return true;}
+        if(action=="welcome")
+        {
+            Admin("welcome");
+            int choice=Choose("Welcome message",new[]{"Enable","Disable"},read);
+            return choice>=0 && Admin(choice==0?"welcome on":"welcome off");
+        }
         var choices=HostActions.Where(x=>x.Group==action).ToArray();
         if(choices.Length>0)
         {

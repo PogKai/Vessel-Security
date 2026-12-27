@@ -10,6 +10,8 @@ namespace VesselSecurity
     public sealed partial class SecurityMenu
     {
         bool hosting,changingHost,settingPassword,shared;
+        string welcome;
+        int StaffTop=>welcome=="on" || welcome=="off"?247:210;
         int staffPage;
         string repeat="";
 
@@ -85,8 +87,13 @@ namespace VesselSecurity
             if(shared && Button(310,101,120,T("Disable"),true)){Ask("disable");return true;}
             if(Button(16,138,276,T("Host password"))){changingHost=true;mode="password";notice="";return true;}
             if(Button(310,138,120,T("Log out"))){Request("logout","");return true;}
-            Label(16,179,410,T("Other admins"));
-            int line=210;
+            if(StaffTop>210 && Button(16,175,414,T("Welcome message")+"   •   "+T(welcome=="on"?"Enabled":"Off")))
+            {
+                Request("welcome",welcome=="on"?"off":"on");
+                return true;
+            }
+            Label(16,StaffTop-31,410,T("Other admins"));
+            int line=StaffTop;
             if(rows.Length==0)Label(16,line,410,"—");
             foreach(var row in rows)
             {

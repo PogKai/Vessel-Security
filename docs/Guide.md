@@ -8,6 +8,14 @@ A vessel is public until its pilot chooses a PIN in flight. Each launch has a se
 - **Hosts** — Stop LMP, back up the universe and copy **Server/Plugins/VesselSecurity.Server.dll** into the LMP server’s **Plugins** directory. Restart and check for **Vessel Security ready**. If you also play, install **GameData** in your own KSP directory.
 - **Joining without the mod** — No download is required. Use the commands below. The server cannot install the GUI on your computer.
 
+## Private welcome
+
+By default, the server sends one private chat message per connection to players with or without the GUI. It waits about two seconds after your first authenticated LMP status update. It uses your session language if known and otherwise defaults to English.
+
+> [Vessel Security] Vessel PINs are enabled. Type !help in chat or open LMP → Vessel Security if installed.
+
+Changing vessels or scenes does not repeat the message. Reconnecting starts a new session. Hosts can disable the greeting without affecting PIN prompts, protection or command replies.
+
 ## Chat access without the mod
 
 Send **`!help`** in LMP chat. Wait for a private **[Vessel Security]** reply that includes `!lock` and `!unlock`. If you don’t see it, stop and check with the host before sending a PIN. Ordinary messages, including numbers, are public.
@@ -119,6 +127,8 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 
 ## Upgrading to Vessel Security
 
+**From the first 0.5.0 package** — Stop the server and KSP. Replace the server DLL for the greeting and the client DLL for the Host toggle. Keep the existing universe and settings.
+
 **From internal builds 0.13.x, 0.14.0 or 1.0.0-rc.1** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
 
 **Server upgrade** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
@@ -146,6 +156,7 @@ Leave **Universe/RVS** in place. The server still reads the existing lock record
 | --- | --- |
 | **Admin password** | Set a replacement twice. Everyone signs out of both menus, including you. Give the new password only to current admins. |
 | **Host password** | Replace the private password and end all host sessions. Admin sessions remain active. |
+| **Welcome message** | Shows the current setting. Select it to switch private greetings on or off. The setting survives server restarts. |
 | **Other admins** | Refresh to see other signed-in admins. **Revoke** ends a session. Anyone with the shared password can sign back in. |
 | **Disable** | Remove the shared password and end all management sessions. Restore access in the server terminal with `/vs password` → **2**. |
 | **Vessels** | Inspect the fleet, manage trusted pilots and transfer a parked lock. Only the host can make an occupied vessel public. The current pilot keeps control. |
@@ -160,10 +171,11 @@ Type `/vs` in the interactive server terminal and choose by number. Complete one
 
 | Command | Choices |
 | --- | --- |
-| `/vs` | 1 Passwords · 2 Admin sessions · 3 Vessels · 4 Help |
+| `/vs` | 1 Passwords · 2 Admin sessions · 3 Vessels · 4 Help · 5 Welcome message |
 | `/vs password` | 1 Private host password · 2 Shared admin password |
 | `/vs admins` | 1 List sessions · 2 Sign out one admin · 3 Disable shared login |
 | `/vs vessels` | 1 List protected vessels · 2 Transfer a parked vessel · 3 Make a vessel public |
+| `/vs welcome` | Show the current setting. Use `/vs welcome on` or `/vs welcome off` to change it. |
 | `/vs help` | Show this reference in the terminal. |
 
 Choose a vessel or player from the numbered lists. Check the selection before confirming. Transfer replaces the PIN, clears trust and sends a new PIN privately to the connected recipient. Making a vessel public removes protection even during flight. The seated pilot keeps control.

@@ -15,6 +15,7 @@ public sealed partial class VesselSecurityPlugin
         Console.WriteLine("  /vs password  Set the private host or shared admin password.");
         Console.WriteLine("  /vs admins    List or sign out admins, or disable shared login.");
         Console.WriteLine("  /vs vessels   List protected vessels, transfer ownership or make public.");
+        Console.WriteLine("  /vs welcome  Show the private welcome setting. Add on or off to change it.");
         Console.WriteLine("  /vs help      Show this reference.");
         Console.WriteLine("Press Esc to cancel. Use an interactive terminal and wait for hidden password prompts.");
         Console.WriteLine("Set both passwords. Share only the admin password. Admins can view protected PINs.");

@@ -188,6 +188,7 @@ namespace VesselSecurity
                     authenticated=true;
                     more=f[2]=="1";
                     shared=f[3]=="1";
+                    welcome=f[4];
                     rows=new string[f.Length-5];
                     Array.Copy(f,5,rows,0,rows.Length);
                     rows=Array.FindAll(rows,x=>x!="");
@@ -248,7 +249,7 @@ namespace VesselSecurity
             }
         }
 
-        int Footer=>(mode=="staff"?210:mode=="detail"?181:68)+Math.Max(2,rows.Length)*34+10;
+        int Footer=>(mode=="staff"?StaffTop:mode=="detail"?181:68)+Math.Max(2,rows.Length)*34+10;
 
         void OnGUI()
         {
@@ -319,11 +320,11 @@ namespace VesselSecurity
                 Label(16,29,410,T("Server console"));
                 for(int i=0;i<rows.Length;i++)
                 {
-                    if(rows.Length==5 && rows[0]=="/vs")
+                    if((rows.Length==5 || rows.Length==6) && rows[0]=="/vs")
                     {
-                        int y=69+i*49;
+                        int y=60+i*44;
                         Label(16,y,154,rows[i]);
-                        Label(176,y,254,T(i==0?"Vessel Security":i==1?"Change password":i==2?"Admin":i==3?"Vessels":"Help"),42);
+                        Label(176,y,254,T(i==0?"Vessel Security":i==1?"Change password":i==2?"Admin":i==3?"Vessels":i==5?"Welcome message":"Help"),42);
                     }
                     else Label(16,57+26*i,410,rows[i]);
                 }

@@ -9,6 +9,7 @@ mindmap
       No part or craft dependencies
       Standard in-game GUI
         Players without the mod use LMP chat
+        Send one private welcome with !help per connection by default
         Vessel Security below LMP icons
         Toggle instructions without changing the checkbox
         Open on next flight once
@@ -83,6 +84,7 @@ mindmap
         Never echo a supplied PIN or key in an error
     Host
       Show Host after admin login and require a second private password
+      Switch private greetings on or off in game or at the terminal
       Set or disable shared login from the Host window
       Restrict terminal reference to the host
       Clear protection without taking over an occupied vessel

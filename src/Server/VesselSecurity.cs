@@ -65,6 +65,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
             }
             LoadAdmin();
             LoadHost();
+            welcomeEnabled=!File.Exists(WelcomeOffPath);
             ready=true;
             foreach(var name in new[]{"vs","rvs"})
             {
@@ -103,6 +104,16 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
             if(HelpToken(args[0]) || args.Length==2 && HelpToken(args[1]))
             {
                 HostHelp();
+                return true;
+            }
+            if(args[0]=="welcome")
+            {
+                if(args.Length>2 || args.Length==2 && !SetWelcome(args[1].ToLowerInvariant()))
+                {
+                    Console.WriteLine("Use /vs welcome on or /vs welcome off. Check server storage if saving fails.");
+                    return false;
+                }
+                Console.WriteLine("Vessel Security welcome message is "+(welcomeEnabled?"on":"off")+".");
                 return true;
             }
             if(args[0]=="admin")
@@ -195,6 +206,12 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
                     view.Staff=null;
                     SendManagement(client,"session|host");
                 }
+                if(view.WelcomeAt<=DateTime.UtcNow)
+                {
+                    view.WelcomeAt=DateTime.MaxValue;
+                    if(welcomeEnabled && client.Authenticated)
+                        Reply(client,"Vessel PINs are enabled. Type !help in chat or open LMP → Vessel Security if installed.");
+                }
                 NotifyViewer(client,view);
             }
         }
@@ -215,6 +232,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
     {
         public readonly Dictionary<Guid,Proof> Keys=new();
         public readonly HashSet<Guid> Changed=new();
+        public DateTime? WelcomeAt;
         public int AutoLanguage;
         public int? SelectedLanguage;
         public int Language=>SelectedLanguage??AutoLanguage;
@@ -420,8 +438,8 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
                 {Reply(c,"Storage error.","!status","Contact the host.");}
                 return;
             }
-            if(msg.Data is LmpCommon.Message.Data.PlayerStatus.PlayerStatusSetMsgData && c.Authenticated)
-                View(c);
+            if(msg.Data is LmpCommon.Message.Data.PlayerStatus.PlayerStatusSetMsgData && ready && c.Authenticated)
+                View(c).WelcomeAt??=welcomeEnabled?DateTime.UtcNow.AddSeconds(2):DateTime.MaxValue;
             if(msg.Data is LockReleaseMsgData release && release.Lock?.Type==LockType.Control &&
                (!ready || !c.Authenticated || release.Lock.PlayerName!=c.PlayerName || Denied(c,release.Lock.VesselId)))
             {

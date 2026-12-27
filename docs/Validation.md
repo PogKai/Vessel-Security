@@ -2,7 +2,7 @@
 
 **Vessel Security 0.5.0 · LunaMultiplayer 0.29.2 · Windows**
 
-Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The flight tests used internal build 1.0.0-rc.1. The 0.5.0 rebuild changed only the version metadata in the plugin sources.
+Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The flight tests used internal build 1.0.0-rc.1. The private greeting and Host toggle were added after those flights. Their checks used simulated LMP sessions and the terminal menu. In-game delivery timing and the updated Host layout still need live verification.
 
 ## Server compatibility
 
@@ -28,7 +28,8 @@ The server regression, chat and guided terminal checks passed again on 0.5.0. Th
 | Check | Result |
 | --- | --- |
 | Server regression suite | 42 groups passed, including 24 simultaneous valid requests per vessel and a single resulting pilot |
-| Chat and localization | 100 requests across three simulated queues, 150 messages in each of 14 languages |
+| Chat and localization | 100 requests across three simulated queues, 152 messages in each of 14 languages |
+| Private welcome | One private message after 100 status updates. Checked language selection, disconnect before delivery, reconnect, disabled state across restart and re-enabling for new connections. |
 | Guided terminal | Passed invalid input, cancellation, stale choices, recovery and removal |
 | Synthetic fleet | 14,400 accelerated updates with 1,000 records. A failed write preserved control guards and the retry retired 500 expired locks in one save. |
 | Interrupted saves | Separate test processes recovered 1,000 original records before primary replacement and 999 committed records after replacement. |
