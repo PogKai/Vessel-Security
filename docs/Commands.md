@@ -13,7 +13,10 @@ Type one command per message. Replace capitalized fields with your own values. S
 | Field | Meaning | Example |
 | --- | --- | --- |
 | `PIN` | Exactly four digits, including leading zeros | `0472` |
-| `ID` | Vessel ID from `!vessels`. Copy the entire ID shown | `F64170E9` |
+| `ID` | Vessel ID from `!vessels`. Use the entire ID shown | `F64170E9` |
+| `NUMBER` | Free server-wide number from 1 to 999, without a # or leading zeros | `42` |
+| `SHIP` | Vessel number from your `!vessels` list | `1` |
+| `PILOT` | Player number on the latest `!pilots SHIP` page | `2` |
 | `PLAYER` | Exact LMP name, including capitals and spaces. No quotes | `Sam Kerman` |
 | `PAGE` | Page number, starting at 1 | `2` |
 | `confirm` | Type this word literally to approve the action | `confirm` |
@@ -37,7 +40,7 @@ Available language codes are `en`, `es`, `fr`, `de`, `it`, `nl`, `da`, `sv`, `fi
 
 ```text
 !status
-!lock [PIN]
+!lock [PIN [NUMBER]]
 !unlock [PIN]
 ```
 
@@ -45,7 +48,8 @@ Available language codes are `en`, `es`, `fr`, `de`, `it`, `nl`, `da`, `sv`, `fi
 | --- | --- | --- |
 | `!status` | Anyone | Check which vessel LMP selected before you act. |
 | `!lock` | Pilot of a public vessel | Generate a PIN and return it privately. |
-| `!lock 0472` | Pilot of a public vessel | Choose the PIN. The craft locks when you leave. |
+| `!lock 0472` | Pilot of a public vessel | Choose the PIN and let the server assign a number. |
+| `!lock 0472 42` | Pilot of a public vessel | Choose PIN `0472` and vessel number `42`. A conflict leaves the craft public. |
 | `!unlock` | Owner or trusted pilot | Resume the selected parked craft using the same LMP name and device. |
 | `!unlock 0472` | Guest with the PIN | Take control until departure. Select the craft as a spectator first. |
 
@@ -55,18 +59,22 @@ No command displaces a seated pilot. If the vessel just changed hands, wait for 
 
 ```text
 !vessels [PAGE]
-!vessels ID [PAGE]
-!allow ID PLAYER
-!revoke ID PLAYER
+!pilots SHIP [PAGE]
+!allow SHIP PILOT
+!revoke SHIP PILOT
 ```
 
-**The ID belongs to the vessel.** The server looks up the pilot from their exact LMP name. Only the owner can run these chat commands for a protected vessel.
+Vessel numbers are saved across restarts. Pilot numbers are personal and last for your connection. Omit the # shown before a vessel number. Only the owner can manage pilots through chat. Use your own numbers from the server replies.
 
-1. Send `!vessels` to see your craft. Use `!vessels 2` for the next five.
-2. Send `!vessels F64170E9` to list **Trusted pilots** and eligible online names under **Allow**. Use `!vessels F64170E9 2` for the next page.
-3. Check the name with your friend. Send `!allow F64170E9 Sam Kerman` while Sam is online.
-4. Repeat `!vessels F64170E9` to verify Sam appears under **Trusted pilots**. Sam selects the parked rover and sends `!unlock`.
-5. To remove access, send `!revoke F64170E9 Sam Kerman`. Sam can be offline. If Sam is driving, the change takes effect on departure.
+1. Send `!vessels`. Find your rover by name and ID. Suppose it is **1**.
+2. Send `!pilots 1`. Find your friend under **Allow**. Suppose Sam Kerman is **2**.
+3. Send `!allow 1 2` while Sam is online. Sam selects the parked rover and sends `!unlock`.
+4. Send `!pilots 1` again. Check that **2. Sam Kerman** appears under **Trusted pilots**.
+5. To remove access, send `!revoke 1 2`. Sam can be offline. If Sam is driving, access ends on departure.
+
+**More results** — `!vessels 2` lists the next five craft. `!pilots 1 2` opens page two of vessel 1’s pilots. Only the latest pilot page is active. Refresh the pilot list after changes. After reconnecting, start again with `!vessels`.
+
+**Using exact names** — `!vessels ID [PAGE]`, `!allow ID PLAYER` and `!revoke ID PLAYER` still work. For example, `!allow F64170E9 Sam Kerman` uses the vessel ID and full name. Use this form for numeric usernames too. In **Permissions**, **Copy name** copies the entire name.
 
 If Sam knows the PIN, change it too. Resetting a PIN keeps the trusted list. [Device changes and duplicate names](README.md#trusted-pilots)
 

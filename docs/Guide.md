@@ -15,6 +15,17 @@ For the in-game menu, follow the [install steps](README.md#install) on your gami
 
 In the editor or at the Space Center, choose **Open on next flight** to bring up the keypad after launch. The PIN belongs to the individual vessel.
 
+## Vessel numbers
+
+Public vessels have no number. When setting a PIN in flight, leave **Vessel number** on **Auto** or click it, enter a free number from **1–999** and confirm. To return to Auto before saving, clear the number and select **Auto**. In LMP chat, send `!lock 0472 42` with your own PIN and desired number. If the number is taken, the craft stays public until you retry successfully.
+
+- A number like **#42** is unique across the server. It stays with the vessel through PIN changes, ownership transfers, reconnects and restarts. Numbering is independent of the order of the list.
+- LMP still tracks each vessel by its permanent ID. The short number grants no access. Check the ID when names match.
+- Recovery or destruction frees the number once the server confirms removal. Making a craft public frees its number immediately. Other vessels keep theirs. A new launch starts public, even with the same craft file.
+- If all 999 numbers are taken, automatic PIN protection still works. Use the vessel ID and exact player name until the server assigns a free number.
+- Debris and vessels without a command pod, probe core or command seat get no number. Losing electricity, crew or signal alone leaves the number intact. If a protected craft loses its last command part, its PIN stays in place and the number is released. Use the LMP ID to manage it. The server recognizes `ModuleCommand`, `KerbalSeat` and `ModuleKerbalSeat` in LMP’s saved part data. A custom controller that uses none of these modules may not be recognized.
+- Pilot numbers are personal chat shortcuts. Refresh `!pilots 42` before granting or revoking access and check the name.
+
 ## Chat access without the mod
 
 By default, you receive one private welcome per connection. The host can disable it. Send `!help` in LMP chat and **wait for a private [Vessel Security] reply** before sending a PIN. If you see no reply, ask the host. Ordinary chat, including a four-digit message on its own, is public.
@@ -29,18 +40,18 @@ Use `!status` to check your current vessel. While flying a public craft, `!lock`
 
 1. Ask your friend to join the server using the name and device they’ll fly with.
 2. Open **LMP → Vessel Security → Permissions**. Pick the vessel by name and the ID beside it. The detail screen shows its full ID, owner and current pilot.
-3. Under **Pilot access**, find your friend’s exact LMP name. Choose **Allow**. A **✓** beside the name confirms access. Use **Refresh** or the arrows to see more pilots.
+3. Under **Pilot access**, find your friend’s exact LMP name. Choose **Allow**. Use **Copy name** for the full name, even when the row is shortened. A **✓** beside the name confirms access. Use **Refresh** or the arrows to see more pilots.
 4. Your friend selects the parked craft and chooses **Resume control** or sends `!unlock`. They can fly it. They cannot read the PIN, change it or invite other pilots through this permission.
 5. To remove access, select **Revoke** and confirm. This also works when your friend is offline. A seated pilot keeps control until departure.
 
-**Using chat instead?** Send `!vessels`, then `!vessels F64170E9` using your own vessel’s ID. Pick the name under **Allow** and send `!allow F64170E9 Sam Kerman`. Check the list again for Sam under **Trusted pilots**. [Full example including revocation](Commands.md#manage-trusted-pilots)
+**Using chat instead?** Send `!vessels` and find your vessel number. If it’s 1, send `!pilots 1`. If your friend is 2 under **Allow**, send `!allow 1 2`. Check `!pilots 1` again for the name under **Trusted pilots**. [Full example including revocation](Commands.md#manage-trusted-pilots)
 
 ### Finding the right pilot
 
 | Situation | What to do |
 | --- | --- |
-| You need a player ID | Use the exact LMP name. Only the vessel needs an ID. The server matches the player’s name and device automatically. |
-| Two craft have the same name | Compare the IDs with `!status` while you have the right one selected. In chat, use the entire ID shown by `!vessels`. |
+| You need a player ID | Use the pilot number from the latest list. The server matches the player’s name and device automatically. |
+| Two craft have the same name | Compare the IDs with `!status` while you have the right one selected. Find that ID in `!vessels` and use the number beside it. |
 | A name is missing | Check that the player is online. Refresh, check the next page and look for an existing ✓. The server skips ambiguous online names and players without usable identity data. |
 | Two names look alike | Verify capitalization and spaces with the pilot before granting access. If uncertain, wait until they can join with a distinct name. |
 | A trusted pilot changed name or device | Revoke the old entry, then allow the pilot again while they’re connected on the new device. |

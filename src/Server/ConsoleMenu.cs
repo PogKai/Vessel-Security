@@ -115,7 +115,7 @@ public sealed partial class VesselSecurityPlugin
                 {Console.WriteLine("Missing or ambiguous vessel. Use /vs vessels.");return false;}
                 ships=parked.Where(x=>(filter==default || filter==x.Key) && (action!="recover" || Parked(x.Key)))
                     .OrderBy(x=>TerminalName(x.Key)).ThenBy(x=>x.Key)
-                    .Select(x=>(x.Key,x.Value,$"{TerminalName(x.Key)} {x.Key}  {(Parked(x.Key)?"parked":"in use")}")).ToArray();
+                    .Select(x=>(x.Key,x.Value,$"{ShipLabel(x.Key)}{TerminalName(x.Key)} {x.Key}  {(Parked(x.Key)?"parked":"in use")}")).ToArray();
             }
             int index=args.Length==2 && ships.Length==1?0:Choose(action=="recover"?"parked vessels":"protected vessels",ships.Select(x=>x.Label).ToArray(),read);
             if(index<0)return false;

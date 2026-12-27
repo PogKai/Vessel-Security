@@ -27,10 +27,10 @@ public sealed partial class VesselSecurityPlugin
     static string Short(Guid id)=>id.ToString("N")[..8].ToUpperInvariant();
     void LockedHint(ClientStructure c,Guid id)
     {
-        if(OwnerProof(c,id)!=null){Reply(c,"Vessel",Short(id),"Locked","• !unlock","Resume control");return;}
-        if(Trusted(c,id)){Reply(c,"Vessel",Short(id),"Trusted pilot","• !unlock","Resume control");return;}
-        if(parked[id].NeedsReset())Reply(c,"Vessel",Short(id),"Older lock. Ask the owner to reset the PIN or the host to clear it.","!resume KEY");
-        else Reply(c,"Vessel",Short(id),"Locked","• !unlock PIN •","Enter the four-digit PIN","•","Never send digits alone.","• !language");
+        if(OwnerProof(c,id)!=null){Reply(c,"Vessel",ShipLabel(id)+Short(id),"Locked","• !unlock","Resume control");return;}
+        if(Trusted(c,id)){Reply(c,"Vessel",ShipLabel(id)+Short(id),"Trusted pilot","• !unlock","Resume control");return;}
+        if(parked[id].NeedsReset())Reply(c,"Vessel",ShipLabel(id)+Short(id),"Older lock. Ask the owner to reset the PIN or the host to clear it.","!resume KEY");
+        else Reply(c,"Vessel",ShipLabel(id)+Short(id),"Locked","• !unlock PIN •","Enter the four-digit PIN","•","Never send digits alone.","• !language");
     }
     void SetLanguage(ClientStructure c,string[] args)
     {
@@ -108,7 +108,7 @@ public sealed partial class VesselSecurityPlugin
         return pin;
     }
 
-    (string message,string digits) Operate(ClientStructure c,Guid id,string action,string code,Proof proof)
+    (string message,string digits) Operate(ClientStructure c,Guid id,string action,string code,Proof proof,string number=null)
     {
         if(!ready || !c.Authenticated || id==Guid.Empty)return ("Unavailable.","");
         bool control=LockSystem.LockQuery.ControlLockBelongsToPlayer(id,c.PlayerName);
@@ -127,8 +127,14 @@ public sealed partial class VesselSecurityPlugin
             case "arm" when control && proof==null:return (IdentityMissing,"");
             case "arm" when control && proof!=null:
                 if(parked.ContainsKey(id))return ("Already protected.","");
+                var controls=HasControls(id);
+                if(controls==null)return ("Wait for sync and try again.","");
+                if(!controls.Value)return ("Debris or no command part.","");
+                if(number!=null && !VesselPin.ValidNumber(number))return ("Choose a number from 1 to 999.","");
+                int selected=number==null?0:int.Parse(number);
+                if(selected!=0 && parked.Values.Any(e=>e.Number==selected))return ("Number in use. Choose another or use Auto.","");
                 var pin=code==""?GeneratePin():code;
-                Save(id,CreateEntry(id,proof,pin));
+                Save(id,CreateEntry(id,proof,pin) with {Number=selected});
                 Remember(id,pin);
                 drivers[id]=c;
                 Console.WriteLine("Vessel Security armed "+id);
@@ -183,7 +189,7 @@ public sealed partial class VesselSecurityPlugin
         if(cmd is "!vessels" or "!pilots" or "!allow" or "!revoke"){PermissionChat(c,args);return;}
         if(cmd=="!pinhelp")
         {
-            Reply(c,"!status","Status","• !lock [PIN]","Set PIN","• !unlock PIN","Guest access",
+            Reply(c,"!status","Status","• !lock [PIN [NUMBER]]","Set PIN","• !unlock PIN","Guest access",
                 "• !unlock","Resume control","• !vessels","Permissions","• !help COMMAND");
             return;
         }
@@ -192,7 +198,7 @@ public sealed partial class VesselSecurityPlugin
         bool control=held.Length==1,occupied=false;
         var id=control?held[0].VesselId:Watching(c,out occupied);
         if(id==Guid.Empty){Reply(c,"No vessel confirmed.","Wait for sync and try again.","!status");return;}
-        if(occupied){Reply(c,"Vessel",Short(id),"Another pilot has control. Wait for them to leave.");return;}
+        if(occupied){Reply(c,"Vessel",ShipLabel(id)+Short(id),"Another pilot has control. Wait for them to leave.");return;}
         var proof=OwnerProof(c,id);
         bool locked=parked.ContainsKey(id);
         if(cmd=="!unlock" && args.Length==1 && !control)
@@ -203,11 +209,12 @@ public sealed partial class VesselSecurityPlugin
         if(cmd=="!status")
         {
             if(!control && proof==null)LockedHint(c,id);
-            else if(!control)Reply(c,"Vessel",Short(id),"Locked","• !unlock","Resume control");
+            else if(!control)Reply(c,"Vessel",ShipLabel(id)+Short(id),"Locked","• !unlock","Resume control");
+            else if(!locked && HasControls(id)==false)Reply(c,"Vessel",Short(id),"Public","•","Debris or no command part.");
             else if(!locked)Reply(c,"Vessel",Short(id),"Public","• !lock","Generate random PIN","• !lock PIN","Set PIN");
-            else if(proof!=null)Reply(c,"Vessel",Short(id),"Protected","•","Owner controls","• !showpin • !resetpin [PIN] • !makepublic confirm");
-            else if(parked[id].Owner==null)Reply(c,"Vessel",Short(id),"Shared PIN","•","Contact the host.");
-            else Reply(c,"Vessel",Short(id),"Guest access","•","Access granted until you leave this vessel.");
+            else if(proof!=null)Reply(c,"Vessel",ShipLabel(id)+Short(id),"Protected","•","Owner controls","• !showpin • !resetpin [PIN] • !makepublic confirm");
+            else if(parked[id].Owner==null)Reply(c,"Vessel",ShipLabel(id)+Short(id),"Shared PIN","•","Contact the host.");
+            else Reply(c,"Vessel",ShipLabel(id)+Short(id),"Guest access","•","Access granted until you leave this vessel.");
             return;
         }
         if(cmd=="!resume")
@@ -243,9 +250,9 @@ public sealed partial class VesselSecurityPlugin
         if(cmd=="!lock")
         {
             if(locked){Reply(c,"Already protected.","!status");return;}
-            var arm=Operate(c,id,"arm",args.Length==2?args[1]:"",IdentityProof(c,id));
+            var arm=Operate(c,id,"arm",args.Length>=2?args[1]:"",IdentityProof(c,id),args.Length==3?args[2]:null);
             if(arm.digits=="")ChatResult(c,arm.message);
-            else Reply(c,"Protected",Short(id),"PIN",arm.digits+".", "Save privately. Share only the PIN.");
+            else Reply(c,"Protected",ShipLabel(id)+Short(id),"PIN",arm.digits+".", "Save privately. Share only the PIN.");
             return;
         }
         if(!locked){Reply(c,"Public","!lock");return;}

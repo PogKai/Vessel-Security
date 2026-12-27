@@ -4,7 +4,7 @@
 
 ## Install the server plugin
 
-1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-0.5.0.zip` to a temporary folder and open it. [Upgrading from an older version?](#upgrading-to-vessel-security)
+1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-0.5.1.zip` to a temporary folder and open it. [Upgrading from an older version?](#upgrading-to-vessel-security)
 2. Install the plugin on the machine running LMP. Choose one method.
    - **Local server** — Open `Hosts` and drag `Plugins` beside `Server.exe`. Merge folders. If merging is unavailable, copy only `VesselSecurity.Server.dll` into the existing `Plugins` directory.
    - **Remote server** — Upload `Hosts/Plugins/VesselSecurity.Server.dll` to the server’s `Plugins` directory.
@@ -62,7 +62,7 @@ Share the admin password only with people you trust to see **every protected PIN
 
 **Check for old DLLs first.** Merging folders leaves older plugins with different names in place. Stop KSP and LMP, back up the universe and move any `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` and `Plugins/RVS.dll` outside the game and server. Leave `RetooledSecurity/PluginData/Keys` and `Universe/RVS` in place. Install the new files using the same drag-and-drop steps as a fresh install.
 
-**From the first 0.5.0 package** — Stop the server and KSP. Replace the server DLL for the greeting and the client DLL for the Host toggle. Keep the existing universe and settings.
+**From 0.5.0** — Stop LMP, back up the universe and replace the server plugin. Existing eligible locks receive free numbers on startup. The server checks saved command modules independently of crew and electric charge. It keeps PIN records for craft that lose their last command part, but releases the number. Keep the entire `Universe/RVS` folder. Players can update the client DLL for the number picker and **Copy name**, or use LMP chat.
 
 **From internal builds 0.13.x, 0.14.0 or 1.0.0-rc.1** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
 
@@ -77,7 +77,7 @@ Stop the server and back up the complete universe. Keep `Universe/RVS/locks.json
 - **Missing server key** — Existing locks and guest PIN access remain, but automatic ownership and new locks are unavailable. Restore the matching key and restart.
 - **Damaged database** — On startup the plugin can restore a missing or malformed primary from `locks.json.bak`. If both current copies fail, control is blocked. Restore a known good backup before admitting players.
 - **Older snapshot** — `locks.json.previous` can contain outdated owners and PINs. Removing every database copy loses the lock records.
-- **Missing vessel** — Check `/vs vessels` before clearing a lock. A vessel missing at startup is kept for review. The server retires confirmed removals after a grace period.
+- **Missing vessel** — Check `/vs vessels` before clearing a lock. A vessel missing at startup is kept for review. The server hides a confirmed removal from Permissions and chat during cleanup. It releases the number after a 15-second grace period once the pilot, LMP record and vessel file are gone. Unexplained disappearances have a two-minute grace period.
 
 ## Removing Vessel Security
 

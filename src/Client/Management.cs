@@ -97,7 +97,7 @@ namespace VesselSecurity
             action=operation;
             sent=Time.realtimeSinceStartup;
             confirm=pin=notice="";
-            var payload=string.Join("|",pending,operation,hosting?"host":admin?"admin":"own",target,arg);
+            var payload=string.Join("|",pending,operation,hosting?"host":admin?"admin":"own",operation=="list"?"#":target,arg);
             try{LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(VesselPin.Management,Encoding.ASCII.GetBytes(payload),false);}
             catch(Exception){Error("Offline");}
         }
@@ -303,6 +303,12 @@ namespace VesselSecurity
             try{return GUI.Button(new Rect(x,y,w,29),content,style);}
             finally{GUI.backgroundColor=tint;}
         }
+        void CopyName(string name)
+        {
+            GUIUtility.systemCopyBuffer=name;
+            notice=GUIUtility.systemCopyBuffer==name?"Name copied":"Retry";
+        }
+
         void Ask(string operation,string arg="",string name="")
         {
             pin="";
@@ -344,7 +350,7 @@ namespace VesselSecurity
                 return;
             }
             Label(16,32,412,T("Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),55);
-            Label(16,91,412,"!lock 0123     "+T("Set PIN"));
+            Label(16,91,412,"!lock 0123 42     "+T("Set PIN")+"  /  "+T("Vessel number"));
             Label(16,120,412,"!unlock 0123     "+T("Unlock"));
             Label(16,149,412,"!unlock     "+T("Resume control"));
             Label(16,178,412,"!status     "+T("Status"));
@@ -453,7 +459,7 @@ namespace VesselSecurity
             foreach(string row in rows)
             {
                 string[] f=row.Split(',');
-                if(f.Length!=3)continue;
+                if(f.Length!=3 && (detail || f.Length!=4))continue;
                 string name;
                 try{name=Encoding.UTF8.GetString(Convert.FromBase64String(detail?f[0]:f[1]));}
                 catch(FormatException){continue;}
@@ -462,16 +468,16 @@ namespace VesselSecurity
                     if(f[0].Length!=32)continue;
                     if(name.StartsWith("#autoLOC_"))name=Localizer.Format(name);
                     if(name=="")name=T("Unnamed vessel");
-                    var label=name+"  ·  "+f[0].Substring(0,8).ToUpperInvariant();
+                    var label=(f.Length==4 && VesselPin.ValidNumber(f[3])?"#"+f[3]+"  ":"")+name+"  ·  "+f[0].Substring(0,8).ToUpperInvariant();
                     if(Button(14,y,304,label)){SelectShip(f[0],label);return;}
                     Label(326,y,112,T(f[2]=="2"?"Public":f[2]=="1"?"In use":"Locked"));
                 }
                 else
                 {
                     bool trusted=f[1]=="1";
-                    Label(16,y,admin?161:265,(trusted?"✓  ":"")+name);
-                    int x=admin?180:284;
-                    if(Button(x,y,admin?103:147,T(trusted?"Revoke":"Allow")))
+                    Label(16,y,admin?161:193,(trusted?"✓  ":"")+name);
+                    if(!admin && Button(214,y,107,T("Copy name"))){CopyName(name);return;}
+                    if(Button(admin?180:327,y,admin?103:104,T(trusted?"Revoke":"Allow")))
                     {
                         if(trusted)Ask("revoke",f[0],name);else Request("allow",f[0]);
                         return;

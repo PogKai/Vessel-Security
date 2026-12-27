@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 prerelease
+
+- Added server-wide vessel numbers from 1 to 999. Choose one when setting a PIN or keep Auto. Existing eligible vessels receive available numbers on upgrade.
+- Excluded debris and vessels without control hardware while keeping numbers through power loss.
+- Hid retiring vessels from Permissions and chat, rejected stale pilot selections and stopped the PIN panel reopening on a destroyed craft.
+
+- Added numbered vessel and pilot choices in LMP chat. Existing ID and name commands still work.
+- Added **Copy name** to the owner’s Permissions screen.
+
 ## 0.5.0 prerelease
 
 This first packaged prerelease starts a new version sequence. It follows the internal 1.0.0-rc.1 build.

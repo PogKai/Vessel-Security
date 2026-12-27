@@ -8,11 +8,11 @@
 
 <br>
 
-[![Prerelease](https://img.shields.io/badge/prerelease-v0.5.0-2b7bb9?style=flat-square)](https://github.com/PogKai/Vessel-Security/releases/tag/v0.5.0)
+[![Prerelease](https://img.shields.io/badge/prerelease-v0.5.1-2b7bb9?style=flat-square)](https://github.com/PogKai/Vessel-Security/releases/tag/v0.5.1)
 [![LunaMultiplayer](https://img.shields.io/badge/LunaMultiplayer-0.29.2-4c9a4c?style=flat-square)](#install)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey?style=flat-square)](LICENSE.md)
 
-**[Download ZIP](https://github.com/PogKai/Vessel-Security/releases/download/v0.5.0/Vessel-Security-0.5.0.zip)**
+**[Download ZIP](https://github.com/PogKai/Vessel-Security/releases/download/v0.5.1/Vessel-Security-0.5.1.zip)**
 &nbsp;·&nbsp; [Commands](docs/Commands.md)
 &nbsp;·&nbsp; [Player guide](docs/Guide.md)
 &nbsp;·&nbsp; [Hosting](docs/Hosting.md)
@@ -39,7 +39,7 @@ Park a rover on the Mun, log off and come back tomorrow. Give a friend permissio
 
 **Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-1. Extract **Vessel-Security-0.5.0.zip** into a temporary folder.
+1. Extract **Vessel-Security-0.5.1.zip** into a temporary folder.
 2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
 3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
 4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
@@ -66,7 +66,11 @@ Tested with LunaMultiplayer 0.29.2 on Windows. [Upgrading an existing install](d
 
 ## Lock your first vessel
 
-While flying a public craft, choose **Set PIN** and enter four digits twice. **Generate random PIN** picks one for you. Leave the craft to lock it. Next time you select it, choose **Resume control**.
+While flying a public craft, leave **Vessel number** on **Auto** or choose a free number from **1–999**. Numbers are shared across the server and stay with the vessel through restarts. Debris and craft without a command part are excluded. A dead battery won’t cost you your number. [How numbers work](docs/Guide.md#vessel-numbers)
+
+<img src="docs/images/number.png" alt="Prospector Rover with automatic vessel numbering selected" width="336">
+
+Choose **Set PIN** and enter four digits twice. **Generate random PIN** picks one for you. Leave the craft to lock it. Next time you select it, choose **Resume control**.
 
 Forgot the PIN? Resume as the owner and choose **View current PIN** or **Reset PIN**. From the editor, **Open on next flight** brings up the controls after launch.
 
@@ -76,10 +80,10 @@ Forgot the PIN? Resume as the owner and choose **View current PIN** or **Reset P
 
 Open **LMP → Vessel Security → Permissions**. Two craft can share a name, so check the ID beside the one you want.
 
-<img src="docs/images/permissions.png" alt="Two vessels named Kestrel in Permissions, each with its own ID and flight status" width="446">
+<img src="docs/images/permissions.png" alt="Permissions lists vessel numbers, permanent IDs and lock status" width="446">
 
 1. Select the vessel and check its owner and full ID.
-2. Ask your friend to join. Find their exact LMP name under **Pilot access** and choose **Allow**. A ✓ marks a trusted pilot.
+2. Ask your friend to join. Find their exact LMP name under **Pilot access** and choose **Allow**. A ✓ marks a trusted pilot. **Copy name** copies the full name, including spaces.
 3. Your friend can now select the parked craft and choose **Resume control** without knowing the PIN.
 
 Use **Revoke** to remove access, even while the player is offline. If they already know the PIN, change it too. [Names, devices and trusted pilots](docs/Guide.md#permissions-without-flying)
@@ -93,11 +97,13 @@ Use **Revoke** to remove access, even while the player is offline. If they alrea
 | Example | What it does |
 |---|---|
 | `!status` | Check which vessel you have selected. |
+| `!lock 0472 42` | Set PIN `0472` and request vessel number `42`. Use your own PIN. |
 | `!lock` | Generate a PIN for the public craft you’re flying. |
 | `!unlock` | Resume as owner or trusted pilot. Guests use `!unlock 0472` with the actual PIN. |
-| `!vessels` | List your protected craft and their IDs. |
-| `!vessels F64170E9` | List trusted and available pilots for this example rover. |
-| `!allow F64170E9 Sam Kerman` | Allow Sam to drive that rover. Use your vessel’s ID and the exact online name. |
+| `!vessels` | Find your rover’s number and ID. |
+| `!pilots 1` | List pilots for vessel 1. Check the name under **Allow**. |
+| `!allow 1 2` | Trust pilot 2 on vessel 1. Use the numbers from your lists. |
+| `!revoke 1 2` | Remove pilot 2 after checking the latest `!pilots 1` list. |
 
 **The ID identifies the vessel.** You don’t need a player ID. [All commands, syntax and examples](docs/Commands.md)
 

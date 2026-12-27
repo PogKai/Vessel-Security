@@ -19,12 +19,12 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.5.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("0.5.0")]
+[assembly:System.Reflection.AssemblyVersion("0.5.1.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.5.1")]
 
 public sealed partial class VesselSecurityPlugin : LmpPlugin
 {
-    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null)
+    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null,int Number=0)
     {
         public bool NeedsReset() => Digits!=VesselPin.Length;
     }
@@ -130,7 +130,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
                 {
                     string pilot=Pilot(pair.Key);
                     string state=Parked(pair.Key)?"parked":pilot==""?"waiting for sync":"pilot "+pilot;
-                    Console.WriteLine($"{pair.Key}  {TerminalName(pair.Key)}  {state}  {(pair.Value.NeedsReset()?"reset required":"")}");
+                    Console.WriteLine($"{ShipLabel(pair.Key)}{pair.Key}  {TerminalName(pair.Key)}  {state}  {(pair.Value.NeedsReset()?"reset required":"")}");
                 }
                 return true;
             }
@@ -148,7 +148,13 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
     void Save(Guid id, Entry entry)
     {
         var copy=new Dictionary<Guid,Entry>(parked);
-        if(entry==null) copy.Remove(id); else copy[id]=entry;
+        if(entry==null)copy.Remove(id);
+        else
+        {
+            if(parked.TryGetValue(id,out var old))entry=entry with {Number=old.Number};
+            else if(entry.Number==0 && HasControls(id)==true)entry=entry with {Number=NextNumber()};
+            copy[id]=entry;
+        }
         Persist(copy);
         InvalidateAccess(id,entry);
     }
@@ -156,13 +162,14 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
     void InvalidateAccess(Guid id,Entry entry)
     {
         hot.Remove(id);
-        removals.Remove(id);
-        if(entry==null){observed.Remove(id);spawn.Remove(id);}
+        if(entry==null){removals.Remove(id);observed.Remove(id);spawn.Remove(id);}
         foreach(var view in viewers.Values)
         {
             if(entry==null || entry.Identity)view.Keys.Remove(id);
             view.Changed.Remove(id);
             if(view.Target==id)view.Notified=false;
+            if(view.SelectedId==id){view.Selected=null;view.Choices=null;}
+            if(view.ChatPilots.Values.Any(p=>p.Vessel==id))view.ChatPilots.Clear();
         }
     }
 
@@ -182,6 +189,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         var owner=LockSystem.LockQuery.GetControlLockOwner(id);
         if(drivers.TryGetValue(id,out var c) && owner==c.PlayerName) return;
         drivers.Remove(id);
+        if(Retiring(id) && observed.Contains(id))return;
         if(owner==Guard(id)) return;
         LockSystemSender.SendLockAcquireMessage(null,new LockDefinition(LockType.Control,Guard(id),id),true);
         Console.WriteLine("Vessel Security reserved "+id);
@@ -239,6 +247,8 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         public bool HostChallenge;
         public DateTime HostUntil,AdminUntil,ChallengeUntil;
         public byte[] Challenge;
+        public readonly List<string> PilotNumbers=new();
+        public readonly Dictionary<int,ChatPilot> ChatPilots=new();
         public Entry Selected;
         public Guid SelectedId;
         public Dictionary<string,ClientStructure> Choices;
@@ -286,7 +296,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         if(holder.Length==0)return Guid.Empty;
         if(holder.StartsWith("RVS-",StringComparison.Ordinal) &&
            Guid.TryParseExact(holder[4..],"N",out var id) && parked.ContainsKey(id) &&
-           Guard(id)==holder && LockSystem.LockQuery.GetControlLockOwner(id)==holder &&
+           !Retiring(id) && Guard(id)==holder && LockSystem.LockQuery.GetControlLockOwner(id)==holder &&
            !drivers.ContainsKey(id))return id;
         var locks=LockSystem.LockQuery.GetAllControlLocks(holder).Take(2).ToArray();
         if(locks.Length!=1 || !parked.ContainsKey(locks[0].VesselId))return Guid.Empty;
@@ -315,6 +325,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
 
     string TakeControl(ClientStructure c,Guid id,string pin,bool ownerAccess)
     {
+        if(Retiring(id))return "No vessel confirmed.";
         if(!parked.TryGetValue(id,out var entry))return "No lock on this vessel.";
         if(!ownerAccess && entry.NeedsReset())return "Ask the owner to reset the PIN or the host to clear protection.";
         Reserve(id);
@@ -347,8 +358,10 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         view.Panel=true;
         if(f[2]=="status" && f[3].StartsWith("lang=",StringComparison.Ordinal)
            && Words.TryLanguage(f[3].Substring(5),out var language))view.AutoLanguage=language;
-        var proof=OwnerProof(c,id,f[4],f[2]=="arm");
-        var (result,pin)=Operate(c,id,f[2],f[3],proof);
+        bool numbered=f[4]=="#";
+        var proof=OwnerProof(c,id,numbered?"":f[4],f[2]=="arm");
+        var payload=f[2]=="arm"?f[3].Split('#',2):new[]{f[3]};
+        var (result,pin)=Retiring(id)?("No vessel confirmed.",""):Operate(c,id,f[2],payload[0],proof,payload.Length==2?payload[1]:null);
         if(pin!="")View(c).Changed.Remove(id);
         else if(f[2]=="status" && View(c).Changed.Remove(id))result="PIN changed in chat.";
         var holder=LockSystem.LockQuery.GetControlLockOwner(id);
@@ -357,7 +370,9 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
             proof=OwnerProof(c,id);
         bool mine=IsOwner(id,proof?.Hash);
         string state;
-        if(!parked.ContainsKey(id))
+        if(Retiring(id))state="watch";
+        else if(numbered && !parked.ContainsKey(id) && HasControls(id)==false)state="uncommanded";
+        else if(!parked.ContainsKey(id))
             state=!active?"sync":holder==c.PlayerName?"public":"watch";
         else if(!Denied(c,id))
             state=mine?"owner":"guest";
@@ -370,6 +385,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         data.Relay=false;
         data.Reliable=true;
         string body=string.Join("|",f[0],f[1],state,result,pin);
+        if(numbered)body+="|"+(record?.Number>0?record.Number.ToString():"");
         data.Data=Encoding.ASCII.GetBytes(body);
         data.NumBytes=data.Data.Length;
         MessageQueuer.SendToClient<ModSrvMsg>(c,data);

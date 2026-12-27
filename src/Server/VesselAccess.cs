@@ -70,7 +70,7 @@ public sealed partial class VesselSecurityPlugin
     void Inherit(Guid from,Guid to)
     {
         var source=parked[from];
-        Save(to,source with {Source=source.Source??from,Pilots=null});
+        Save(to,source with {Source=source.Source??from,Pilots=null,Number=0});
         Reserve(to);
     }
 

@@ -12,6 +12,53 @@ public sealed partial class VesselSecurityPlugin
     readonly Dictionary<Guid,DateTime> removals=new();
     readonly HashSet<Guid> observed=new();
     DateTime nextScan;
+    int nextNumber=1;
+
+    static bool? HasControls(Guid id)
+    {
+        if(!VesselStoreSystem.CurrentVessels.TryGetValue(id,out var ship))return null;
+        var type=ship.Fields?.GetSingle("type")?.Value;
+        if(type is "Debris" or "EVA" or "Flag" or "SpaceObject" or "DeployedSciencePart")return false;
+        var parts=ship.Parts?.GetAllValues();
+        if(parts==null || parts.Count==0)return null;
+        return parts.Exists(part=>part.Modules!=null && (part.Modules.GetSingle("ModuleCommand")!=null ||
+            part.Modules.GetSingle("KerbalSeat")!=null || part.Modules.GetSingle("ModuleKerbalSeat")!=null));
+    }
+
+    int NextNumber(HashSet<int> used=null)
+    {
+        used??=parked.Values.Select(e=>e.Number).ToHashSet();
+        for(int i=0;i<VesselPin.MaxNumber;i++)
+        {
+            int n=nextNumber;
+            nextNumber=n%VesselPin.MaxNumber+1;
+            if(!used.Contains(n))return n;
+        }
+        return 0;
+    }
+
+    void AssignMissingNumbers()
+    {
+        var used=new HashSet<int>();
+        var missing=new List<Guid>();
+        var copy=new Dictionary<Guid,Entry>(parked);
+        foreach(var (id,entry) in parked.OrderBy(p=>p.Key))
+        {
+            var controls=HasControls(id);
+            if(controls!=false && entry.Number is >=1 and <=VesselPin.MaxNumber && used.Add(entry.Number))continue;
+            if(controls==true)missing.Add(id);
+            if(entry.Number!=0)copy[id]=entry with {Number=0};
+        }
+        int candidate=1;
+        foreach(var id in missing)
+        {
+            while(used.Contains(candidate))candidate++;
+            if(candidate>VesselPin.MaxNumber)break;
+            copy[id]=parked[id] with {Number=candidate++};
+        }
+        if(copy.Any(p=>p.Value.Number!=parked[p.Key].Number))Persist(copy);
+        nextNumber=parked.Values.Select(e=>e.Number).DefaultIfEmpty().Max()%VesselPin.MaxNumber+1;
+    }
 
     static Dictionary<Guid,Entry> ReadLocks(string file)
     {
@@ -42,6 +89,7 @@ public sealed partial class VesselSecurityPlugin
         spawn.Clear();
         hot.Clear();
         nextScan=default;
+        nextNumber=1;
         if(!File.Exists(path) && !File.Exists(path+".bak"))
         {
             if(File.Exists(path+".previous"))
@@ -57,6 +105,7 @@ public sealed partial class VesselSecurityPlugin
             WriteAtomic(path,JsonSerializer.SerializeToUtf8Bytes(parked));
             Console.WriteLine("Vessel Security restored locks from the last validated snapshot.");
         }
+        AssignMissingNumbers();
         WriteAtomic(path+".bak",JsonSerializer.SerializeToUtf8Bytes(parked));
     }
 
@@ -83,18 +132,36 @@ public sealed partial class VesselSecurityPlugin
         Server.Server.MessageQueuer.SendToAllClients<LmpCommon.Message.Server.LockSrvMsg>(release);
     }
 
+    bool Retiring(Guid id)=>removals.ContainsKey(id) && !VesselStoreSystem.VesselExists(id);
+
     void Sweep(DateTime now)
     {
         if(now<nextScan)return;
         nextScan=now.AddSeconds(3);
         foreach(var pair in spawn.ToArray())if(now>=pair.Value.Until)spawn.Remove(pair.Key);
         List<Guid> expired=null;
+        Dictionary<Guid,Entry> updates=null;
+        HashSet<int> reserved=null;
         foreach(var id in parked.Keys)
         {
             if(VesselStoreSystem.VesselExists(id))
             {
                 observed.Add(id);
-                removals.Remove(id);
+                var entry=parked[id];
+                var controls=HasControls(id);
+                if(controls==false && entry.Number!=0)
+                    (updates??=new(parked))[id]=entry with {Number=0};
+                else if(controls==true && entry.Number==0)
+                {
+                    reserved??=parked.Values.Select(e=>e.Number).ToHashSet();
+                    int number=NextNumber(reserved);
+                    if(number>0)
+                    {
+                        reserved.Add(number);
+                        (updates??=new(parked))[id]=entry with {Number=number};
+                    }
+                }
+                if(removals.TryGetValue(id,out var pending) && now>=pending)removals.Remove(id);
                 continue;
             }
             if(!observed.Contains(id) && !removals.ContainsKey(id))continue;
@@ -103,8 +170,9 @@ public sealed partial class VesselSecurityPlugin
             if(now<after)continue;
             (expired??=new()).Add(id);
         }
-        if(expired==null)return;
-        var copy=new Dictionary<Guid,Entry>(parked);
+        if(expired==null && updates==null)return;
+        expired??=new();
+        var copy=updates??new Dictionary<Guid,Entry>(parked);
         foreach(var id in expired)copy.Remove(id);
         Persist(copy);
         foreach(var id in expired)

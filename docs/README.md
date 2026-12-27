@@ -1,4 +1,4 @@
-# Vessel Security 0.5.0
+# Vessel Security 0.5.1
 
 Kerbal Space Program · LunaMultiplayer 0.29.2 · Prerelease
 
@@ -10,7 +10,7 @@ Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the
 
 **Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-1. Extract **Vessel-Security-0.5.0.zip** into a temporary folder.
+1. Extract **Vessel-Security-0.5.1.zip** into a temporary folder.
 2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
 3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
 4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
@@ -42,17 +42,21 @@ While flying a public craft, open **LMP → Vessel Security**. Choose **Set PIN*
 - **Forgot the PIN?** Resume as owner and select **View current PIN**, **Change PIN** or **Reset PIN**. You can also reset a parked craft’s PIN through **Permissions**.
 - **Make it public** — Choose **Remove protection** in flight or **Make public** in Permissions. This clears the PIN, ownership and trusted list.
 
+**Vessel number** — Leave it on **Auto** or click it before setting the PIN to choose a free number from 1 to 999. Everyone on the server shares that range. Public craft, debris and craft without a command part have no number. Temporary power loss does not affect numbering. If all numbers are taken, Auto still protects the craft using its LMP ID. A number is freed when the server confirms recovery or destruction, or when the owner makes the craft public.
+
 ### Playing through chat
 
 Send `!help` and **wait for a private [Vessel Security] reply** before sending a PIN. If no reply arrives, ask the host. Digits sent alone are public. Private replies may stay in chat history. Use a game-only PIN.
 
-Use `!status` to check the selected craft. See [Commands.md](Commands.md#lmp-chat) for exact syntax, examples and language options.
+Use `!status` to check the selected craft. `!lock 0472 42` sets a PIN and requests number 42. Substitute your own PIN and number. See [Commands.md](Commands.md#lmp-chat) for exact syntax, examples and language options.
 
 ## Trusted pilots
 
 1. Ask your friend to join. Open **LMP → Vessel Security → Permissions** at the Space Center or in flight.
 2. Select your vessel. If two have the same name, compare their IDs with `!status` while the correct vessel is selected.
 3. Under **Pilot access**, choose **Allow** beside the exact online name. A check mark confirms access. Your friend can resume the parked craft without seeing or changing the PIN.
+
+**In LMP chat**, send `!vessels`, then `!pilots 1` for vessel 1. If your friend is pilot 2 under **Allow**, send `!allow 1 2`. Use the numbers in your own replies. The owner’s **Copy name** button copies the full LMP name.
 
 **The ID belongs to the vessel.** You don’t need a player ID. The server matches the pilot’s LMP name and device. [Chat walkthrough](Commands.md#manage-trusted-pilots)
 

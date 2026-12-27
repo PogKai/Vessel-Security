@@ -12,7 +12,7 @@ public sealed partial class VesselSecurityPlugin
         "!allow"=>("!allow ID PLAYER","Allow",1,64),
         "!revoke"=>("!revoke ID PLAYER","Revoke",1,64),
         "!status"=>("!status","Status",0,0),
-        "!lock"=>("!lock [PIN]","Set PIN",0,1),
+        "!lock"=>("!lock [PIN [NUMBER]]","Set PIN",0,2),
         "!unlock"=>("!unlock PIN","Unlock",0,1),
         "!drive"=>("!drive ID PIN","Unlock",2,2),
         "!resume"=>("!resume [KEY]","Resume control",0,1),
@@ -37,7 +37,7 @@ public sealed partial class VesselSecurityPlugin
         };
         if(cmd=="!vessels")
         {
-            Reply(c,reason??spec.purpose,"•","Usage",spec.usage,"• !vessels ID [PAGE]","Trusted pilots");
+            Reply(c,reason??spec.purpose,"•","Usage",spec.usage,"• !pilots 1 • !vessels ID [PAGE]","Trusted pilots");
             return;
         }
         if(cmd=="!unlock" && reason==null)
@@ -47,7 +47,7 @@ public sealed partial class VesselSecurityPlugin
         }
         if(cmd is "!pilots" or "!allow" or "!revoke")
         {
-            Reply(c,reason??spec.purpose,"• !vessels •","Usage",spec.usage);
+            Reply(c,reason??spec.purpose,"• !vessels → !pilots 1",cmd=="!pilots"?"[PAGE]":"→ "+cmd+" 1 2","•","Usage",spec.usage);
             return;
         }
         if(reason==null && cmd=="!resetpin")
@@ -66,7 +66,7 @@ public sealed partial class VesselSecurityPlugin
         {
             var random=Local(c,"Generate random PIN");
             var chosen=Local(c,"Choose a four-digit PIN");
-            Reply(c,reason??"PIN","•","Usage",spec.usage,"•",random,"/ PIN →",chosen);
+            Reply(c,reason??"PIN","•","Usage",spec.usage,"•",random,"/ PIN →",chosen,cmd=="!lock"?"• !lock 0472 42 • NUMBER 1–999":"");
             return;
         }
         if(reason==detail || (reason==null && detail==spec.purpose))
@@ -92,7 +92,9 @@ public sealed partial class VesselSecurityPlugin
         else if(args.Length-1>spec.max)error="Too many arguments.";
         else if(cmd=="!drive" && (args[1].Length<8 || args[1].Length>32 || !args[1].All(Uri.IsHexDigit)))
             error="Vessel ID missing, ambiguous or different.";
-        else if(args.Length>1 && (cmd is "!lock" or "!unlock" or "!drive" or "!resetpin" or "!changepin") &&
+        else if(cmd=="!lock" && args.Length>=2 && !VesselPin.Valid(args[1]))error=BadFormat;
+        else if(cmd=="!lock" && args.Length==3 && !VesselPin.ValidNumber(args[2]))error="Choose a number from 1 to 999.";
+        else if(args.Length>1 && (cmd is "!unlock" or "!drive" or "!resetpin" or "!changepin") &&
             !VesselPin.Valid(args[^1]))error=BadFormat;
         else if(cmd=="!resume" && args.Length==2 && (args[1].Length!=24 || !args[1].All(Uri.IsHexDigit)))
             error="Owner key must contain 24 hexadecimal characters.";

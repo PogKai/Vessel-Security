@@ -1,5 +1,21 @@
 # Prerelease validation
 
+## 0.5.1 · Vessel numbers and removal
+
+Two isolated Retooled clients connected to a local LMP 0.29.2 server on Windows. One used the GUI and the other used native LMP chat. The run included repeat tests after fixes.
+
+| Check | Observed result |
+| --- | --- |
+| Existing locks | Three pre-numbering records received #1, #2 and #3. Recovering #2 left #1 and #3 unchanged. A restart preserved saved numbers and trusted access. |
+| Conflicting requests | In 17 paired attempts across the test builds, just one craft received each contested number. Zero, 1000 and already assigned numbers were rejected. |
+| Recovery and destruction | A trusted pilot’s recovery attempt left the server record intact. The owner recovered the rover. Simultaneous recovery and destruction removed both records after the grace period. Stale pilot selections failed and the destroyed craft’s panel stayed closed. |
+| Command hardware | The uncrewed stock Prospector Rover received #42 with two external seats and no command pod or probe core. Zero-charge probe and crewed command parts remained eligible. Removing the final command module or switching to Debris released the number. |
+| Offline stress | 12,759 assertions on isolated numbering, permission and cleanup logic included a simulated 1,200-record fleet, 500 pending removals and 5,000 allocation and release cycles. |
+
+The hardware check recognizes saved KSP command and external seat modules. Custom parts that implement control only through unrelated third-party modules were not tested.
+
+## 0.5.0 · Previous release
+
 **Vessel Security 0.5.0 · LunaMultiplayer 0.29.2 · Windows**
 
 We downloaded the public 0.5.0 ZIP and installed it on a fresh LMP server with no saved locks. Two isolated copies of the secondary Retooled installations ran on the same Windows PC over loopback. One had the GUI, the other used standard LMP chat. Local automation drove game actions and recorded LMP state. We also reviewed the rendered Host screen and its command reference.

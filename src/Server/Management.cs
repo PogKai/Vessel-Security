@@ -38,7 +38,7 @@ public sealed partial class VesselSecurityPlugin
         var ids=admin?parked.Keys.Concat(viewers.Keys.Where(x=>x.Authenticated)
             .SelectMany(x=>LockSystem.LockQuery.GetAllControlLocks(x.PlayerName)).Select(x=>x.VesselId)).Distinct()
             :parked.Keys.Where(id=>OwnerProof(c,id)!=null);
-        return ids.OrderByDescending(id=>Pilot(id)!="").ThenBy(NameOf,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x);
+        return ids.Where(id=>!Retiring(id)).OrderByDescending(id=>Pilot(id)!="").ThenBy(NameOf,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x);
     }
 
     string SetPilot(Guid id,string name,ClientStructure pilot)
@@ -90,9 +90,26 @@ public sealed partial class VesselSecurityPlugin
         viewers.Keys.Where(x=>x.Authenticated && IdentityProof(x,id)!=null && OwnerProof(x,id)==null)
             .GroupBy(x=>x.PlayerName).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.First());
 
+    record ChatPilot(Guid Vessel,Entry Record,string Name,ClientStructure Client);
+
+    static bool Selection(string value,out int number)=>
+        int.TryParse(value,out number) && number>0 && value==number.ToString();
+
+    string ShipKey(Guid id)=>parked[id].Number>0?parked[id].Number.ToString():UniqueId(id);
+    string ShipLabel(Guid id)=>parked.TryGetValue(id,out var ship) && ship.Number>0?"#"+ship.Number+" ":"";
+
+    static int Number<T>(List<T> list,T item)
+    {
+        int index=list.IndexOf(item);
+        if(index>=0)return index+1;
+        list.Add(item);
+        return list.Count;
+    }
+
     void PermissionChat(ClientStructure c,string[] args)
     {
         string cmd=args[0];
+        var view=View(c);
         int page=1;
         bool listShips=cmd=="!vessels" && (args.Length==1 || args.Length==2 && args[1].Length<8);
         bool listPilots=cmd=="!pilots" || cmd=="!vessels" && !listShips;
@@ -105,27 +122,51 @@ public sealed partial class VesselSecurityPlugin
                 .Select(x=>
                 {
                     var name=NameOf(x);
-                    return (name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?Local(c,"Vessel"):name)+" "+UniqueId(x);
+                    if(name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal))name=Local(c,"Vessel");
+                    return ShipLabel(x)+name+" "+UniqueId(x);
                 }).ToArray();
             Reply(c,"Permissions",names.Length==0?"No protected vessels on this page.":string.Join(" • ",names),
-                (names.Length==0?"":"• !vessels ID")+
+                (names.Length==0?"":"• !pilots "+ShipKey(ships[0]))+
                 (ships.Length>PageSize?" • !vessels "+(page+1):""));
             return;
         }
-        if(!ResolveVessel(args[1],out var id)){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
+        Guid id;
+        bool numbered=args[1].Length<8 && cmd is ("!pilots" or "!allow" or "!revoke");
+        if(numbered)
+        {
+            int number=VesselPin.ValidNumber(args[1])?int.Parse(args[1]):0;
+            if(number==0 || (id=parked.FirstOrDefault(pair=>pair.Value.Number==number).Key)==Guid.Empty)
+            {Reply(c,"Refresh and try again.","!vessels");return;}
+        }
+        else if(!ResolveVessel(args[1],out id)){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
+        if(Retiring(id)){Reply(c,"Refresh and try again.","!vessels");return;}
         if(OwnerProof(c,id)==null){Reply(c,DenyOwner);return;}
         if(listPilots || args.Length==2 && cmd is ("!allow" or "!revoke"))
         {
             var trusted=parked[id].Pilots;
             var allowed=(trusted?.Keys.AsEnumerable()??Enumerable.Empty<string>())
                 .OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
-            var available=EligiblePilots(id).Keys.Where(n=>trusted?.ContainsKey(n)!=true)
+            var eligible=EligiblePilots(id);
+            var available=eligible.Keys.Where(n=>trusted?.ContainsKey(n)!=true)
                 .OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
             var key=UniqueId(id);
-            var next=allowed.Length>PageSize || available.Length>PageSize?" • !vessels "+key+" "+(page+1):"";
-            string Choices(string[] names)=>string.Join(", ",names.Take(PageSize).DefaultIfEmpty("—"));
-            Reply(c,"Trusted pilots",Choices(allowed)+" • !revoke "+key+" PLAYER •",
-                "Allow",Choices(available)+" • !allow "+key+" PLAYER"+next,
+            string shipNumber=ShipKey(id);
+            var next=allowed.Length>PageSize || available.Length>PageSize?" • !pilots "+shipNumber+" "+(page+1):"";
+            view.ChatPilots.Clear();
+            string Choices(string[] names,bool grant)
+            {
+                if(names.Length==0)return "—";
+                if(!VesselPin.ValidNumber(shipNumber))return string.Join(", ",names.Take(PageSize))+(grant?" • !allow ":" • !revoke ")+key+" PLAYER";
+                var items=new List<string>();
+                foreach(string player in names.Take(PageSize))
+                {
+                    int n=Number(view.PilotNumbers,player);
+                    view.ChatPilots[n]=new ChatPilot(id,parked[id],player,grant?eligible[player]:null);
+                    items.Add(n+". "+player);
+                }
+                return string.Join(", ",items)+(grant?" • !allow ":" • !revoke ")+shipNumber+" "+Number(view.PilotNumbers,names[0]);
+            }
+            Reply(c,"Vessel",ShipLabel(id)+key,"•","Trusted pilots",Choices(allowed,false),"•","Allow",Choices(available,true)+next,
                 Parked(id)?"• !resetpin "+key+" confirm • !makepublic "+key+" confirm":"");
             return;
         }
@@ -148,11 +189,23 @@ public sealed partial class VesselSecurityPlugin
             return;
         }
         var name=args[2];
-        var pilot=viewers.Keys.Where(x=>x.Authenticated && x.PlayerName==name).Take(2).ToArray();
-        if(cmd=="!allow" && pilot.Length!=1){Usage(c,cmd,"LMP identity unavailable.");return;}
-        var error=SetPilot(id,name,cmd=="!allow"?pilot[0]:null);
+        ClientStructure pilot=null;
+        if(numbered)
+        {
+            if(!Selection(name,out int n) || !view.ChatPilots.TryGetValue(n,out var choice) ||
+               choice.Vessel!=id || !ReferenceEquals(parked[id],choice.Record) ||
+               (cmd=="!allow")!=(choice.Client!=null) ||
+               choice.Client!=null && (!EligiblePilots(id).TryGetValue(choice.Name,out var current) ||
+                                       !ReferenceEquals(current,choice.Client)))
+            {Reply(c,"Refresh and try again.","!pilots "+args[1]);return;}
+            name=choice.Name;
+            pilot=choice.Client;
+        }
+        else if(cmd=="!allow" && !EligiblePilots(id).TryGetValue(name,out pilot))
+        {Usage(c,cmd,"LMP identity unavailable.");return;}
+        var error=SetPilot(id,name,pilot);
         if(error!=null)Usage(c,cmd,error);
-        else Reply(c,"Permissions",Short(id),"Saved");
+        else Reply(c,"Saved",Short(id),"•",pilot==null?"Revoke":"Allow",name+" • !pilots "+ShipKey(id));
     }
 
     const int PageSize=5;
@@ -191,11 +244,11 @@ public sealed partial class VesselSecurityPlugin
             {
                 view.Selected=null;
                 var ids=Fleet(c,admin).Skip(page*PageSize).Take(PageSize+1).ToArray();
-                var rows=ids.Take(PageSize).Select(id=>id.ToString("N")+","+Encode(NameOf(id))+","+State(id));
+                var rows=ids.Take(PageSize).Select(id=>id.ToString("N")+","+Encode(NameOf(id))+","+State(id)+(target=="#" && parked.ContainsKey(id)?","+ShipKey(id):""));
                 return "list|"+(ids.Length>PageSize?"1":"0")+"|"+string.Join("|",rows);
             }
         }
-        if(!Guid.TryParseExact(target,"N",out var id))return "error|No vessel confirmed.";
+        if(!Guid.TryParseExact(target,"N",out var id) || Retiring(id))return "error|No vessel confirmed.";
         if(!parked.TryGetValue(id,out var entry))
         {
             if(admin && action=="detail" && Pilot(id)!="")

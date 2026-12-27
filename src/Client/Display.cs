@@ -12,7 +12,7 @@ namespace VesselSecurity
         GUIStyle nameStyle, detail, center, number, mask;
         GUISkin styled;
         int Height=>Entering?377:confirm!=""?204:state=="owner"?270:
-            state=="public"?237:state=="legacy"?196:193;
+            state=="public"?271:state=="legacy"?196:193;
         static readonly string[] Keys={"1","2","3","4","5","6","7","8","9","Clear","0","Delete"};
 
         void Styles()
@@ -105,6 +105,7 @@ namespace VesselSecurity
             GUI.Box(new Rect(Pad,32,Span,55),GUIContent.none);
             string name=vessel.vesselName??T("Unnamed vessel");
             if(name.StartsWith("#autoLOC_"))name=Localizer.Format(name);
+            if(shipNumber!="")name="#"+shipNumber+"  "+name;
             name=name.Replace('\n',' ').Replace('\r',' ');
             var content=new GUIContent(name);
             if(nameStyle.CalcSize(content).x>Span-20)
@@ -113,7 +114,7 @@ namespace VesselSecurity
                 do{content.text=name.Substring(0,--n)+"...";}while(n>0 && nameStyle.CalcSize(content).x>Span-20);
             }
             GUI.Label(new Rect(20,34,260,25),content,nameStyle);
-            var title=state=="trusted"?"Trusted pilot":state=="public"?"Public":state=="owner"?"Protected":state=="mine"?"Protected":
+            var title=state=="trusted"?"Trusted pilot":state=="public" || state=="uncommanded"?"Public":state=="owner"?"Protected":state=="mine"?"Protected":
                 state=="locked" || state=="reset"?"Locked":state=="guest"?"Guest access":state=="legacy"?"Shared PIN":
                 state=="watch"?"In use":state=="offline"?"Offline":state=="sync"?"Waiting":"Checking...";
             LocalLabel(new Rect(20,59,132,24),title,state=="owner" || state=="mine" || state=="guest"?LmpLook.Good:detail);
@@ -123,10 +124,13 @@ namespace VesselSecurity
             else if(state=="owner" || state=="legacy")Owner();
             else if(state=="public")
             {
-                Note(feedback=="LMP identity unavailable."?feedback:feedback=="Protection removed."?"Protection removed. Anyone can fly this vessel.":"Set a PIN to lock this vessel when you leave it.");
-                Line(136,"Set PIN","choose");
-                Line(169,"Generate random PIN","arm");
-                LocalLabel(new Rect(Pad,201,Span,24),"Close to keep this vessel public.",center);
+                bool conflict=feedback=="Number in use. Choose another or use Auto." || feedback=="Choose a number from 1 to 999.";
+                Note(conflict || feedback=="Wait for sync and try again." || feedback=="LMP identity unavailable."?feedback:feedback=="Protection removed."?"Protection removed. Anyone can fly this vessel.":"Set a PIN to lock this vessel when you leave it.");
+                LocalLabel(new Rect(Pad+3,136,154,30),"Vessel number",detail);
+                Key(171,136,117,30,chosenNumber==""?"Auto":"#"+chosenNumber,"number");
+                Line(170,"Set PIN","choose");
+                Line(203,"Generate random PIN","arm");
+                LocalLabel(new Rect(Pad,235,Span,24),"Close to keep this vessel public.",center);
             }
             else Status();
             GUI.DragWindow(new Rect(0,0,W-28,30));
@@ -142,10 +146,12 @@ namespace VesselSecurity
         };
         void Keypad()
         {
-            string prompt=setup==""?"Enter the four-digit PIN":first==""?"Choose a four-digit PIN":"Enter the same PIN again";
+            bool choosing=setup=="number";
+            string prompt=choosing?T("Vessel number")+"  1–999":setup==""?"Enter the four-digit PIN":first==""?"Choose a four-digit PIN":"Enter the same PIN again";
             if(!keyboard)prompt="Click the keypad to type.";
             LocalLabel(new Rect(Pad,91,Span,24),feedback!=""?FeedbackLabel(feedback):prompt,feedback!=""?LmpLook.Error:center);
-            for(int i=0;i<VesselPin.Length;i++)
+            if(choosing)GUI.Box(new Rect(53,119,194,32),digits==""?T("Auto"):digits,mask);
+            else for(int i=0;i<VesselPin.Length;i++)
                 GUI.Box(new Rect(53+i*50,119,44,32),i<digits.Length?"*":"",mask);
             for(int i=0;i<Keys.Length;i++)
             {
@@ -153,7 +159,7 @@ namespace VesselSecurity
                 Key(Pad+94*(i%3),158+42*(i/3),88,38,Keys[i],action,(i!=9 && i!=11)||digits.Length>0);
             }
             Key(Pad,332,111,32,setup==""?"Spectate":"Cancel",setup==""?"close":"cancel");
-            Key(129,332,159,32,Busy?"Checking...":setup==""?"Unlock":first==""?"Next":"Save PIN","drive",VesselPin.Valid(digits));
+            Key(129,332,159,32,Busy?"Checking...":choosing?(digits==""?"Auto":"Confirm"):setup==""?"Unlock":first==""?"Next":"Save PIN","drive",choosing?digits=="" || VesselPin.ValidNumber(digits):VesselPin.Valid(digits));
         }
         void Owner()
         {
@@ -192,6 +198,7 @@ namespace VesselSecurity
         {
             switch(state)
             {
+                case "uncommanded":Note("Debris or no command part.");Line(148,"Close","close");break;
                 case "trusted":Note("Resume without the PIN. Only the owner can change it.");Line(148,"Resume control","owner");break;
                 case "mine":Note("You own this vessel. Resume without a PIN.");Line(148,"Resume control","owner");break;
                 case "watch":Note("Another pilot has control. Wait for them to leave.");Line(148,"Spectate","close");break;

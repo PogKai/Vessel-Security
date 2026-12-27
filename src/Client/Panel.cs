@@ -10,8 +10,8 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.5.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("0.5.0")]
+[assembly:System.Reflection.AssemblyVersion("0.5.1.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.5.1")]
 
 namespace VesselSecurity
 {
@@ -27,6 +27,7 @@ namespace VesselSecurity
         Vessel vessel;
         string id="", pending="", state="", feedback="", digits="", issued="", confirm="";
         string setup="", first="";
+        string chosenNumber="",shipNumber="";
         bool Entering => state=="locked" || setup!="";
         bool Busy => pending!="" && !polling;
         int RevealSeconds => Mathf.Max(0,Mathf.CeilToInt(expire-Time.realtimeSinceStartup));
@@ -98,7 +99,7 @@ namespace VesselSecurity
         }
         public void Close()
         {
-            visible=false; revealing=false;
+            visible=false; revealing=false;chosenNumber=shipNumber="";
             digits=issued=confirm=feedback=setup=first=pending=state="";
             if(toolbar!=null)toolbar.SetFalse(false);
             Focus(false);
@@ -115,7 +116,7 @@ namespace VesselSecurity
             try
             {
                 localError=false;
-                string owner="";
+                string owner="#";
                 if(action=="legacy-status")
                 {
                     action="status";
@@ -129,6 +130,7 @@ namespace VesselSecurity
                 var code=action=="drive" || ((action=="arm" || action=="rotate") && setup!="")?digits:"";
                 if((code!="" || action=="drive") && !VesselPin.Valid(code)){pending="";return;}
                 string payload=action=="status"?"lang="+Words.Codes[ClientLanguage.Current]:code;
+                if(action=="arm" && chosenNumber!="")payload+="#"+chosenNumber;
                 var body=string.Join("|",id,pending,action,payload,owner);
                 LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(Channel,Encoding.ASCII.GetBytes(body),false);
                 if(action!="status"){digits=feedback=issued=confirm=setup=first="";revealing=false;}
@@ -205,6 +207,11 @@ namespace VesselSecurity
                 Reloaded(current);
             }
             if(vessel==null || !FlightGlobals.ready){Focus(false);return;}
+            if(vessel.state==Vessel.State.DEAD || vessel.parts==null || vessel.parts.Count==0)
+            {
+                if(visible)Close();
+                return;
+            }
             float now=Time.realtimeSinceStartup;
             if(MainSystem.NetworkState!=ClientState.Running)
             {
@@ -219,10 +226,12 @@ namespace VesselSecurity
             while(responses.TryDequeue(out var raw))
             {
                 var fields=raw.Split('|');
-                if(fields.Length!=5 || fields[0]!=id || pending=="" || fields[1]!=pending)continue;
+                if((fields.Length!=5 && fields.Length!=6) || fields[0]!=id || pending=="" || fields[1]!=pending)continue;
                 pending="";refresh=now+(fields[2]=="sync"?1.5f:4);
                 if(state!=fields[2]){confirm=digits=issued=feedback=setup=first="";revealing=false;keyboard=true;}
                 state=fields[2];
+                shipNumber=fields.Length==6 && VesselPin.ValidNumber(fields[5])?fields[5]:"";
+                if(state!="public")chosenNumber="";
                 if(fields[3]=="Legacy proof available")
                 {
                     if(cachedKey==null)Request("legacy-status");
@@ -259,6 +268,9 @@ namespace VesselSecurity
                 return;
             }
             if(action=="drive" && !Entering)return;
+            if(action=="number" && state=="public"){
+                setup="number";digits=chosenNumber;feedback=first="";keyboard=true;return;
+            }
             if(action=="choose"){
                 if(state!="owner" && state!="public")return;
                 setup=state=="owner"?"rotate":"arm";keyboard=true;
@@ -273,9 +285,14 @@ namespace VesselSecurity
             {
                 if(action=="del"){if(digits.Length>0)digits=digits.Substring(0,digits.Length-1);return;}
                 if(action=="clear"){digits="";return;}
-                if(action.Length==1 && action[0]>='0' && action[0]<='9'){if(digits.Length<VesselPin.Length)digits+=action;feedback="";return;}
+                if(action.Length==1 && action[0]>='0' && action[0]<='9'){if(digits.Length<(setup=="number"?3:VesselPin.Length))digits+=action;feedback="";return;}
                 if(action=="drive")
                 {
+                    if(setup=="number")
+                    {
+                        if(digits!="" && !VesselPin.ValidNumber(digits))return;
+                        chosenNumber=digits;setup=digits=feedback="";return;
+                    }
                     if(!VesselPin.Valid(digits))return;
                     if(setup!="")
                     {
