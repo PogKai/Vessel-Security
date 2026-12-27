@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 using LmpCommon.Message.Data;
@@ -20,11 +19,11 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.10.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.11.0.0")]
 
 public sealed partial class RoverSecurity : LmpPlugin
 {
-    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false)
+    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null)
     {
         public bool NeedsReset() => Digits!=VesselPin.Length;
     }
@@ -52,9 +51,12 @@ public sealed partial class RoverSecurity : LmpPlugin
             next=default;
             path=Path.Combine(ServerContext.UniverseDirectory,"RVS","locks.json");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            parked=File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<Guid,Entry>>(File.ReadAllText(path)) : new();
-            if(parked.Values.Any(x=>x.Salt.Length!=16 || x.Hash.Length!=32 || x.Owner is {Length:not 32} || x.SealedPin is {Length:not 32})) throw new InvalidDataException();
-            LoadIdentityKey();
+            try{LoadLocks();LoadIdentityKey();}
+            catch(Exception e)
+            {
+                Console.WriteLine("RVS ERROR: storage unavailable. Control blocked. Restore the universe backup. "+e.GetType().Name);
+                return;
+            }
             ready=true;
             var command=new CommandDefinition("rvs",Admin,"Vessel Security: /rvs list | /rvs recover <GUID> <player> | /rvs makepublic <full vessel GUID>");
             CommandHandler.Commands.AddOrUpdate("rvs",command,(_,old)=>old.Func.Target is RoverSecurity ? command : old);
@@ -90,14 +92,7 @@ public sealed partial class RoverSecurity : LmpPlugin
             }
             Save(id,null);
             drivers.Remove(id);
-            var holder=LockSystem.LockQuery.GetControlLock(id);
-            if(holder?.PlayerName==Guard(id) && LockSystem.ReleaseLock(holder))
-            {
-                var release=ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
-                release.Lock=holder;
-                release.LockResult=true;
-                MessageQueuer.SendToAllClients<LockSrvMsg>(release);
-            }
+            ReleaseGuard(id);
             Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN cleared protection for {id}");
             return true;
         }
@@ -107,9 +102,10 @@ public sealed partial class RoverSecurity : LmpPlugin
     {
         var copy=new Dictionary<Guid,Entry>(parked);
         if(entry==null) copy.Remove(id); else copy[id]=entry;
-        File.WriteAllText(path+".tmp",JsonSerializer.Serialize(copy));
-        File.Move(path+".tmp",path,true);
-        parked=copy;
+        Persist(copy);
+        hot.Remove(id);
+        removals.Remove(id);
+        if(entry==null){observed.Remove(id);spawn.Remove(id);}
         foreach(var view in viewers.Values)
         {
             if(entry==null || entry.Identity)view.Keys.Remove(id);
@@ -145,6 +141,8 @@ public sealed partial class RoverSecurity : LmpPlugin
         {
             if(!ready || DateTime.UtcNow<next) return;
             next=DateTime.UtcNow.AddMilliseconds(250);
+            try{Sweep(DateTime.UtcNow);}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.WriteLine("RVS cleanup delayed. Check storage.");}
             foreach(var id in parked.Keys) Reserve(id);
             foreach(var pair in viewers) NotifyViewer(pair.Key,pair.Value);
         }
@@ -168,7 +166,9 @@ public sealed partial class RoverSecurity : LmpPlugin
         public int AutoLanguage;
         public int? SelectedLanguage;
         public int Language=>SelectedLanguage??AutoLanguage;
-        public Guid Target;
+        public Boarding Board;
+        public Guid Target,LastContact;
+        public DateTime ContactAgain;
         public DateTime PromptAt;
         public bool Notified, Panel;
     }
@@ -209,6 +209,7 @@ public sealed partial class RoverSecurity : LmpPlugin
 
     void NotifyViewer(ClientStructure c,Viewer view)
     {
+        if(view.Board!=null && view.Board.Until<=DateTime.UtcNow)view.Board=null;
         if(view.Panel || !c.Authenticated)return;
         var target=Watching(c,out var occupied);
         if(occupied)target=Guid.Empty;
@@ -219,7 +220,7 @@ public sealed partial class RoverSecurity : LmpPlugin
             view.PromptAt=DateTime.UtcNow.AddSeconds(1);
         }
         if(target==Guid.Empty || view.Notified || DateTime.UtcNow<view.PromptAt)return;
-        LockedHint(c,target);
+        if(view.LastContact!=target || DateTime.UtcNow>=view.ContactAgain)LockedHint(c,target);
         view.Notified=true;
     }
 
@@ -230,13 +231,13 @@ public sealed partial class RoverSecurity : LmpPlugin
         Reserve(id);
         if(LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Any() || drivers.ContainsKey(id))
             return "Vessel or player busy.";
-        if(!ownerAccess && !CryptographicOperations.FixedTimeEquals(entry.Hash,Digest(pin,entry.Salt)))
+        if(!ownerAccess && !CheckPin(id,entry,pin))
         {
-            Console.WriteLine("RVS denied "+id);
             return "E01 - Incorrect PIN.";
         }
         LockSystemSender.SendLockAcquireMessage(c,new LockDefinition(LockType.Control,c.PlayerName,id),true);
         drivers[id]=c;
+        ConfirmBoarding(c,id,entry);
         Console.WriteLine("RVS granted "+id);
         return "Access granted until exit.";
     }
@@ -347,14 +348,13 @@ public sealed partial class RoverSecurity : LmpPlugin
                     if(ready && c.Authenticated) {if(parked.ContainsKey(id))Reserve(id);LockSystemSender.SendAllLocks(c);}
                 }
             }
-            if(msg.Data is VesselBaseMsgData v)
+            if(msg.Data is VesselBaseMsgData v && v.VesselMessageType!=VesselMessageType.Sync)
             {
-                if(!ready || (v is VesselCoupleMsgData pair && Denied(c,pair.CoupledVesselId)) ||
-                   (Denied(c,v.VesselId) && v.VesselMessageType is not
-                    VesselMessageType.Sync) ||
-                   (v is VesselDecoupleMsgData split && Denied(c,split.NewVesselId)) ||
-                   (v is VesselUndockMsgData undock && Denied(c,undock.NewVesselId)))
-                    msg.Handled=true;
+                msg.Handled=true;
+                if(!ready || !c.Authenticated)return;
+                try{msg.Handled=BlockVessel(c,v);}
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+                {Reply(c,"Storage error.","Contact the host.");}
             }
         }
     }

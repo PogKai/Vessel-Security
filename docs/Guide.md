@@ -1,4 +1,4 @@
-# Retooled Vessel Security 0.10.0 • LunaMultiplayer 0.29.2
+# Retooled Vessel Security 0.11.0 • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
 
@@ -25,7 +25,7 @@ In LMP chat, type `!language` to see the choices. Use `!language fr` for French,
 | cs | Čeština | ru | Русский |
 | ja | 日本語 | zh | 简体中文 |
 
-Each DLL contains its own translations. This package includes server and overlay 0.10.0. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
+Each DLL contains its own translations. This package includes server and overlay 0.11.0. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
 
 ## Private command help
 
@@ -37,7 +37,7 @@ Each DLL contains its own translations. This package includes server and overlay
 
 ## LMP chat reference
 
-Commands are case-insensitive. Replace PIN with the four digits. Brackets indicate optional arguments. Send one command per message. Never send digits or keys by themselves.
+Commands are case-insensitive. Replace PIN with the four digits. Brackets indicate optional arguments. Send one command per message. Never send a PIN or key by itself.
 
 | Command | When to use it |
 | --- | --- |
@@ -83,6 +83,17 @@ RVS uses the LMP name exactly, including capitalization, and the device identifi
 | Vessel busy or no vessel confirmed | Wait for the pilot to leave and LMP to sync. Select the parked vessel, wait for the private hint or repeat `!status`. The chat shortcut requires a live spectator lock and matching LMP status. |
 | E01 / E02 / E03 / E04 | Wrong PIN / use four digits / choose a different PIN / likely secret withheld. Retry immediately. E04 never performs the intended command. |
 
+## Docking, EVA and separation
+
+When LMP reports an attempted docking or boarding of a protected vessel, RVS checks the current pilot. An unauthorized pilot receives a private message and a control correction. LMP switches the player to spectating when that vessel is active. If another pilot is seated, wait for them to leave. Otherwise, select the parked vessel and use `!unlock PIN` or the keypad. The owner can use `!resume`. Repeated contact with the same vessel is grouped to limit duplicate prompts.
+
+RVS rejects unauthorized changes to the protected craft. A local animation may occur before LMP receives the correction. For a parked craft, the server can hold a matching boarding update of up to 2 MiB for 30 seconds. It applies that update only if the same connection gains control of the same protected vessel in time. A rejected docking is never replayed. Unlock before docking if possible. If KSP loses focus during docking, select the protected craft again and check `!status` before entering your PIN. A spectator can see a stale crew count even after the server records the boarding. Return to the Space Center and reload the vessel before making further crew changes.
+
+- A split or undock reported by the authorized pilot gives the new vessel the original owner and PIN. Future changes apply independently. A temporary guest grant stays with the piloted ID.
+- When the protected vessel is absorbed into a public one, RVS guards the surviving ID where it can confirm the pilot. A rejected merge keeps the original record. Check both craft before removing protection.
+- RVS declines merges between two protected vessels. Arrange for one owner to remove protection before docking them. A guest cannot authorize recovery, deletion or removal of protection.
+- RVS retires locks after a confirmed removal and a grace period. It also checks for vessels seen by the server that subsequently disappear from memory and disk. A lock missing from the universe at startup is kept for host review. Use `/rvs list` and the full GUID to clear a verified orphan.
+
 ## Host installation and console
 
 1. Stop the LMP server and back up its universe. Extract the package to a temporary directory. Copy **Server/Plugins/RVS.dll** to **Plugins/RVS.dll** beside the server's other plugins. Keep only one copy. Do not put the client in the server Plugins folder.
@@ -100,8 +111,12 @@ Console commands are host-only. There is no master PIN or username exemption. If
 
 **Uninstalling** — Removing the overlay leaves protection intact. Removing the server plugin and restarting LMP disables protection and private command handling. Tell everyone to stop sending commands first. Craft remain in the universe. Keep the RVS folder for a later reinstall.
 
+## Backups
+
+Keep a separate backup of the full universe and server key. RVS writes the current lock database atomically, mirrors it to `locks.json.bak` and retains the prior state in `locks.json.previous`. On startup it can restore a missing or malformed primary from the mirror. A damaged primary is kept for inspection. If neither copy can be read, stop the server and restore a known good backup. Check for storage warnings before admitting players. An older snapshot can restore expired PINs or previous owners. Keep all copies private.
+
 ## What the lock covers
 
-The server authorizes piloting by connection and vessel GUID. It rejects unauthorized control requests, releases and protected state changes. Temporary driving rights end on departure or disconnect. Locks persist through restarts. Each new record contains a salted PIN verifier, a vessel-specific owner fingerprint and an encrypted PIN for owner display. RVS omits the raw name and device ID from these records. LMP may log both. Protect server logs and backups.
+The server authorizes piloting by connection and vessel GUID. It rejects unauthorized control requests, releases and protected state changes. Temporary driving rights end on departure or disconnect. Locks persist through restarts. Each new record contains a salted PIN verifier, a vessel-specific owner fingerprint and an encrypted PIN for owner display. New records also have a server-keyed filter to reject incorrect PINs quickly. RVS omits the raw name and device ID from these records. LMP may log both. Protect server logs and backups.
 
 Use with a trusted group. Four digits give 10,000 choices and retries have no cooldown. This cannot guarantee protection from guessing, impersonation, hostile server operators, other plugins, collisions, weapons or all peer-simulated physics. Check protection after docking, splitting or any change of vessel GUID. An unprotected craft can be claimed by its current pilot.

@@ -67,7 +67,7 @@ public sealed partial class RoverSecurity
         if(!parked.TryGetValue(id,out var record))return create?IdentityProof(c,id):null;
         if(record.Identity)
         {
-            var owner=IdentityProof(c,id);
+            var owner=IdentityProof(c,record.Source??id);
             return IsOwner(id,owner?.Hash)?owner:null;
         }
         var keys=View(c).Keys;
@@ -79,14 +79,14 @@ public sealed partial class RoverSecurity
         return keys.TryGetValue(id,out var saved) && IsOwner(id,saved.Hash)?saved:null;
     }
 
-    static Entry CreateEntry(Guid id,Proof proof,string pin)
+    Entry CreateEntry(Guid id,Proof proof,string pin)
     {
         var salt=RandomNumberGenerator.GetBytes(16);
         var blob=new byte[32];
         RandomNumberGenerator.Fill(blob.AsSpan(0,12));
         using var aes=new AesGcm(proof.Wrap);
         aes.Encrypt(blob.AsSpan(0,12),Encoding.ASCII.GetBytes(pin),blob.AsSpan(12,4),blob.AsSpan(16),id.ToByteArray());
-        return new Entry(salt,Digest(pin,salt),proof.Hash,VesselPin.Length,blob,true);
+        return new Entry(salt,Digest(pin,salt),proof.Hash,VesselPin.Length,blob,true,null,Screen(salt,pin));
     }
     static string ReadPin(Guid id,Entry entry,Proof proof)
     {
@@ -94,7 +94,7 @@ public sealed partial class RoverSecurity
         var bytes=new byte[4];
         var blob=entry.SealedPin;
         using var aes=new AesGcm(proof.Wrap);
-        try{aes.Decrypt(blob.AsSpan(0,12),blob.AsSpan(12,4),blob.AsSpan(16),bytes,id.ToByteArray());}
+        try{aes.Decrypt(blob.AsSpan(0,12),blob.AsSpan(12,4),blob.AsSpan(16),bytes,(entry.Source??id).ToByteArray());}
         catch(CryptographicException){return "";}
         return Encoding.ASCII.GetString(bytes);
     }
@@ -126,6 +126,7 @@ public sealed partial class RoverSecurity
                 if(parked.ContainsKey(id))return ("Already protected.","");
                 var pin=code==""?GeneratePin():code;
                 Save(id,CreateEntry(id,proof,pin));
+                Remember(id,pin);
                 drivers[id]=c;
                 Console.WriteLine("RVS armed "+id);
                 return ("Save this PIN. Locks on exit.",pin);
@@ -144,6 +145,7 @@ public sealed partial class RoverSecurity
                 var identity=IdentityProof(c,id);
                 if(identity==null)return (IdentityMissing,"");
                 Save(id,CreateEntry(id,identity,replacement));
+                Remember(id,replacement);
                 return ("New PIN. Previous PIN disabled.",replacement);
             case "remove":
                 Save(id,null);
@@ -241,6 +243,7 @@ public sealed partial class RoverSecurity
         if(proof==null){Console.WriteLine("RVS recovery requires a valid LMP identity and server key.");return false;}
         string pin=Replacement(old);
         Save(id,CreateEntry(id,proof,pin));
+        Remember(id,pin);
         Reply(recipient,"Recovered",Short(id),"PIN",pin+".","Save privately. Share only the PIN.","!resume");
         Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN recovered {id} for {name}");
         return true;

@@ -1,4 +1,4 @@
-# Vessel Security 0.10.0 · Acceptance map
+# Vessel Security 0.11.0 · Acceptance map
 
 ```mermaid
 mindmap
@@ -34,6 +34,13 @@ mindmap
     Multiplayer
       Spectate by default when locked
       Allow guest until exit
+      Reject unauthorized docking and boarding updates
+        Reassert spectator control on the active vessel
+        Privately suggest unlock or owner resume
+        Apply held boarding only after matching authorization
+        Discard pending boarding on timeout or competing grant
+      Preserve ownership on split and undock
+      Decline conflicting protected merges
       Keep active driver in control
       Distinguish waiting for control from an occupied craft
       Request available control without forcing a takeover
@@ -56,6 +63,8 @@ mindmap
       Persist salted verifier, encrypted PIN and owner fingerprint
       Recover to one verified player while parked
       Restore state on restart
+      Automatically mirror lock records
+      Retire confirmed removals after a grace period
       List protected vessels
       Clear one lock from the console
       Keep old locks protected until reset or cleared

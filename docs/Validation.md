@@ -1,28 +1,32 @@
-# Validation for 0.10.0
+# Validation for 0.11.0
 
-## Two Retooled clients on LMP 0.29.2
+## Two secondary Retooled instances on LMP 0.29.2
 
-Both game instances ran on one machine with different player names and a shared LMP device ID. A test helper drove input and recorded state changes. It was excluded from both distribution archives.
+Two local KSP installations used different LMP names on the same device. One had the optional RVS panel and the other used LMP chat. A local helper triggered game actions and recorded state. Neither distribution contains the helper.
 
 | Scenario | Observed result |
 | --- | --- |
-| Mixed installation | The panel owner set a leading-zero PIN. The chat-only guest could drive, but attempts to resume as owner, view, change, reset and remove the PIN were denied. |
-| Role reversal | After confirmed removal, the chat player protected the rover, changed the PIN and granted temporary access to the panel user. Guest management was denied. |
-| Fresh chat session | The chat owner restarted the game. The private hint suggested `!resume`, and the owner resumed and viewed the PIN without entering an owner key. |
-| Both panels | The server and both clients restarted, retaining the same vessel record. The chat owner installed the panel and received **Resume control**. The other player received the keypad. |
-| Contention | The owner and guest requested control together. One became the pilot. The other saw a busy vessel. Leaving restored the parked lock. |
-| Host recovery | A seated pilot kept control. While parked, the host transferred ownership. Only the recipient received the private recovery notice. The former owner lost management and the old PIN returned E01. |
-| Master override | The host cleared the parked record, the database became empty and a waiting client took public control. |
-| Chat | Each run deliberately sent one bare four-digit number and an altitude. Those four entries were the complete public server chat history. Neither client reported other public messages, even during command bursts. |
+| PIN and roles | The panel owner chose a PIN beginning with zero. A seated pilot kept control. After release, the chat guest saw E01 for a wrong PIN and could retry immediately. Guest requests to display the PIN and remove protection failed. |
+| EVA boarding | The guest went on EVA and boarded the now-parked ship. LMP locked flight input and entered spectator mode. The final run delivered one private unlock prompt. A wrong PIN left the player spectating. The correct PIN restored guest control. |
+| Crew synchronization | The server save and the boarding client showed one crew member after unlock. The other client still showed zero after an LMP reload. Its log included a vessel module mismatch and an exception in a third-party EVA mod. The cause of the stale count remains unresolved. |
+| Separation | KSP separated boosters from a protected ship. The detached vessel had its own reserved lock. Selecting it put the guest in spectator mode. The inherited PIN granted temporary control. |
+| Docking | Repeated docking messages produced a single private hint. A forced KSP part coupling with a protected parent also produced a private prompt. KSP lost active vessel focus during the forced join. After reselecting the parent, LMP blocked input until the correct PIN, then denied guest PIN display. |
+| Chat privacy | Across two runs, the public server log contained only the deliberately sent number and altitude in each run. Neither client recorded public PIN commands or extra public messages during the bursts. |
 
-## Automated checks
+The last separation and forced coupling used the chat player after the panel user disconnected. The forced join involved debris, a collision and damage to the test launch pad. A normal orbital rendezvous and automatic camera selection after losing focus remain unverified. RVS can protect server state while a client plays a local animation or shows stale crew. Check the active vessel before using a PIN.
 
-The checks used isolated LMP message queues and temporary universes. They covered both front ends, fourteen languages, private syntax errors, invalid or changed device IDs, changed usernames, old keys, incomplete backups, restart persistence, revocation and unauthorized changes to a protected vessel.
+## Server and integration checks
 
-- 2,400 parallel message submissions across 24 simulated players, eight vessels and three device identifiers with eight workers. Each recipient received the expected 100 replies. No unauthorized change was saved.
-- Eight races of 24 correct PIN requests. Exactly one connection controlled each vessel and the owner could resume after release.
-- 24 simultaneous wrong PIN submissions returned E01. A correct PIN succeeded immediately afterward. PIN verification is serialized and can delay other requests during sustained load.
+All 24 check groups passed against isolated LMP queues and temporary universes.
 
-## Limits
+- 2,400 concurrent requests across 24 simulated connections, eight vessels and three device IDs. Replies reached the intended recipients.
+- Eight races of 24 correct PIN submissions produced one pilot per vessel. A separate burst of 24 wrong PINs allowed an immediate correct retry.
+- 100 boarding attempts and 100 docking attempts produced one correction and private prompt per burst. Another 800 mixed events from 20 connections left protected records unchanged.
+- A held boarding update reached the LMP vessel store only after matching authorization. Incorrect PINs, a competing grant, a different vessel ID, disconnection and expiry were checked.
+- Split and undock inheritance, independent PIN changes, conflicting protected merges, changes of surviving vessel ID, guest removal restrictions and delayed cleanup were checked.
+- Restart, damaged primary recovery, failure of both database copies, missing server key, legacy migration, owner recovery and host override were checked.
+- Both interfaces, private syntax feedback, identity changes, four-digit PIN handling and all 14 language catalogs were checked.
 
-The concurrency runs exercised server handlers in process. The live sessions used two local clients. Internet latency, physical device changes, larger live servers and untrusted clients remain outside the live test coverage. The server cannot independently verify LMP's client-reported name and device. A four-digit PIN has 10,000 possibilities and no escalating lockout.
+## Scope
+
+The high-volume checks ran in process. Live coverage used two local clients. Internet latency, large live servers and independent physical devices remain untested. LMP reports player identity without independent verification. Four-digit PINs allow immediate retries and should be used only with a trusted group.

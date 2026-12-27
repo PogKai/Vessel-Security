@@ -10,6 +10,12 @@ The server recognizes a returning owner by the exact LMP name and device identif
 
 Install the server plugin to enable protection. The in-game panel is optional. While piloting a public vessel, choose **Set PIN** in the LMP window or use `!lock` in chat. Check for a private response to `!pinhelp` before sending a PIN. Ordinary chat is public.
 
+## New in 0.11.0
+
+When LMP reports an unauthorized docking or EVA boarding attempt, the server blocks the change and privately tells the player how to get control. LMP applies spectator controls when the protected vessel is active. Unlock before docking when possible.
+
+Separated craft inherit protection. Clear one lock before joining two protected craft. Hosts should back up the universe and server key together, even with automatic lock database snapshots enabled.
+
 ## Source
 
 | Directory | Contents |
