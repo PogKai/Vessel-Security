@@ -119,7 +119,7 @@ Type `/vs` in the **server terminal** and choose **Passwords**. Set a private ho
 
 | | |
 |---|---|
-| [Start here](docs/README.md) | The quick start included in the ZIP |
+| [Start here](docs/README.md) | The combined player and host guide included in the ZIP |
 | [Player guide](docs/Guide.md) | Keypad, permissions, languages, EVA and recovery |
 | [Command reference](docs/Commands.md) | Raw syntax, examples and server terminal commands |
 | [Host guide](docs/Hosting.md) | First setup, backups and transferring a vessel |

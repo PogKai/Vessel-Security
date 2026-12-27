@@ -1,5 +1,7 @@
 # Vessel Security commands
 
+[Start here](README.md) · [Flying](#fly-or-protect-the-selected-vessel) · [Trusted pilots](#manage-trusted-pilots) · [Owner controls](#owner-controls) · [Server terminal](#server-terminal)
+
 **Players** use `!` in LMP chat. **Server operators** type [`/vs` commands](#server-terminal) in the server terminal. Admins and hosts sign in through the in-game menus. Never send a management password in chat.
 
 ## Before you send a PIN
@@ -26,8 +28,10 @@ Type one command per message. Replace capitalized fields with your own values. S
 ```
 
 - `!help unlock` shows who can unlock a vessel. `!resetpin help` shows instructions without changing the PIN. You can also append `?` or `--help`.
-- `!language` lists languages. `!language fr` selects French for your private replies. `!language auto` restores automatic selection. [All 14 codes](Guide.md#languages)
+- `!language` lists languages. `!language fr` selects French for your private replies. `!language auto` restores automatic selection.
 - The server treats any message starting with `!` as a command. Typos get a private correction. Normal sentences can contain exclamation marks.
+
+Available language codes are `en`, `es`, `fr`, `de`, `it`, `nl`, `da`, `sv`, `fi`, `pl`, `cs`, `ru`, `ja` and `zh`.
 
 ### Fly or protect the selected vessel
 
@@ -64,7 +68,7 @@ No command displaces a seated pilot. If the vessel just changed hands, wait for 
 4. Repeat `!vessels F64170E9` to verify Sam appears under **Trusted pilots**. Sam selects the parked rover and sends `!unlock`.
 5. To remove access, send `!revoke F64170E9 Sam Kerman`. Sam can be offline. If Sam is driving, the change takes effect on departure.
 
-If Sam knows the PIN, change it too. Resetting a PIN keeps the trusted list. [Device changes and duplicate names](Guide.md#permissions-without-flying)
+If Sam knows the PIN, change it too. Resetting a PIN keeps the trusted list. [Device changes and duplicate names](README.md#trusted-pilots)
 
 ### Owner controls
 
@@ -122,4 +126,4 @@ Only someone with access to the **LMP server console** can use these commands. T
 
 **Example** — To rotate the shared admin password, type `/vs password`, choose `2` and enter the new password twice at the hidden prompts. Everyone signs out of management. Share only the new admin password with your admins.
 
-[Host setup and recovery](Hosting.md) · [Player guide](Guide.md)
+[Host setup and recovery](README.md#hosts) · [Player guide](README.md#players)
