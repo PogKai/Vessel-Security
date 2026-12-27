@@ -2,10 +2,11 @@
 
 ## 1.0.0-rc.1
 
+- Combined the standard in-game GUI and server plugin in one ZIP. Players without the mod use LMP chat.
 - Simplified `!unlock` so it uses the same vessel selection as other flight commands.
 - Added a private-reply reminder to panel help in all 14 languages. The flight panel waits for a manual retry after a server timeout.
-- Clear pending confirmations and displayed PINs when hiding the flight UI.
-- Recheck the local crew list when a spectator first selects a loaded vessel.
+- Cleared pending confirmations and displayed PINs when hiding the flight UI.
+- Rechecked the local crew list when a spectator first selects a loaded vessel.
 - Kept the 0.14.0 lock format and client protocol. No data conversion is required.
 
 ## 0.14.0

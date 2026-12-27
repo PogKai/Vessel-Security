@@ -7,7 +7,8 @@ mindmap
       Public until protected
       One record per vessel GUID
       No part or craft dependencies
-      Optional LMP menu integration
+      Standard in-game GUI
+        Players without the mod use LMP chat
         Vessel Security below LMP icons
         Toggle instructions without changing the checkbox
         Open on next flight once

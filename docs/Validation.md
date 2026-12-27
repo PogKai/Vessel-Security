@@ -2,7 +2,7 @@
 
 **Vessel Security 1.0.0-rc.1 · LunaMultiplayer 0.29.2 · Windows**
 
-Two modded KSP installations ran on the same PC over loopback. One had the optional panel from the client ZIP. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the packages.
+Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The unified ZIP contains the same two DLLs used in these tests.
 
 ## Server compatibility
 
