@@ -106,6 +106,28 @@ public sealed partial class VesselSecurityPlugin
         return list.Count;
     }
 
+    string Renumber(Guid id,string number)
+    {
+        if(!VesselPin.ValidNumber(number))return "Choose a number from 1 to 999.";
+        if(HasControls(id)!=true)return "Debris or no command part.";
+        int n=int.Parse(number);
+        if(parked[id].Number==n)return null;
+        if(parked.Values.Any(e=>e.Number==n))return "Number in use.";
+        Save(id,parked[id] with {Number=n},true);
+        return null;
+    }
+
+    string FleetOwner(Guid id)=>parked.TryGetValue(id,out var entry)?Details(id,entry).Owner:"";
+
+    bool MatchesFleet(Guid id,string query,bool admin)
+    {
+        if(query=="")return true;
+        bool Has(string text)=>text.Contains(query,StringComparison.OrdinalIgnoreCase);
+        if(query.StartsWith("#"))return parked.TryGetValue(id,out var ship) && ship.Number>0 && ship.Number.ToString()==query[1..];
+        return Has(NameOf(id)) || Has(id.ToString("N")) || Has(id.ToString()) ||
+               admin && (Has(Pilot(id)) || Has(FleetOwner(id)));
+    }
+
     void PermissionChat(ClientStructure c,string[] args)
     {
         string cmd=args[0];
@@ -118,6 +140,8 @@ public sealed partial class VesselSecurityPlugin
         if(listShips)
         {
             var ships=Fleet(c,false).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
+            view.ListedShips.Clear();
+            view.ListedShips.UnionWith(ships.Take(PageSize));
             var names=ships.Take(PageSize)
                 .Select(x=>
                 {
@@ -131,7 +155,7 @@ public sealed partial class VesselSecurityPlugin
             return;
         }
         Guid id;
-        bool numbered=args[1].Length<8 && cmd is ("!pilots" or "!allow" or "!revoke");
+        bool numbered=args[1].Length<8 && cmd is ("!pilots" or "!allow" or "!revoke" or "!number");
         if(numbered)
         {
             int number=VesselPin.ValidNumber(args[1])?int.Parse(args[1]):0;
@@ -141,6 +165,14 @@ public sealed partial class VesselSecurityPlugin
         else if(!ResolveVessel(args[1],out id)){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
         if(Retiring(id)){Reply(c,"Refresh and try again.","!vessels");return;}
         if(OwnerProof(c,id)==null){Reply(c,DenyOwner);return;}
+        if(cmd=="!number")
+        {
+            if(numbered && !view.ListedShips.Contains(id)){Reply(c,"Refresh and try again.","!vessels");return;}
+            var problem=Renumber(id,args[2]);
+            if(problem!=null)Reply(c,problem,"!vessels");
+            else Reply(c,"Saved",ShipLabel(id)+UniqueId(id));
+            return;
+        }
         if(listPilots || args.Length==2 && cmd is ("!allow" or "!revoke"))
         {
             var trusted=parked[id].Pilots;
@@ -243,8 +275,15 @@ public sealed partial class VesselSecurityPlugin
             if(action=="list")
             {
                 view.Selected=null;
-                var ids=Fleet(c,admin).Skip(page*PageSize).Take(PageSize+1).ToArray();
-                var rows=ids.Take(PageSize).Select(id=>id.ToString("N")+","+Encode(NameOf(id))+","+State(id)+(target=="#" && parked.ContainsKey(id)?","+ShipKey(id):""));
+                bool search=target.StartsWith("#",StringComparison.Ordinal) && target.Length>1;
+                if(search && (target.Length<3 || target[2]!=':' || !"*012".Contains(target[1])))return "error|Retry";
+                string query=search?Decode(target[3..]).Trim():"";
+                if(query.Length>64)return "error|Retry";
+                var ids=Fleet(c,admin).Where(x=>!search || ((target[1]=='*' || State(x)[0]==target[1]) &&
+                    MatchesFleet(x,query,admin))).Skip(page*PageSize).Take(PageSize+1).ToArray();
+                var rows=ids.Take(PageSize).Select(x=>x.ToString("N")+","+Encode(NameOf(x))+","+State(x)+
+                    (search || target=="#"?","+(parked.ContainsKey(x)?ShipKey(x):""):"")+
+                    (search && admin?","+Encode(FleetOwner(x))+","+Encode(Pilot(x)):""));
                 return "list|"+(ids.Length>PageSize?"1":"0")+"|"+string.Join("|",rows);
             }
         }
@@ -272,6 +311,11 @@ public sealed partial class VesselSecurityPlugin
                 Encode(Pilot(id)),entry.Source?.ToString("N")??"",string.Join("|",rows));
         }
         if(view.SelectedId!=id || !ReferenceEquals(view.Selected,entry))return "error|Retry";
+        if(action=="number" && !admin)
+        {
+            var problem=Renumber(id,arg);
+            return problem==null?"ok":"numbererror|"+problem;
+        }
         if(action=="show" && admin)
         {
             var pin=Details(id,entry).Pin;

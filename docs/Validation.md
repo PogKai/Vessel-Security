@@ -1,5 +1,22 @@
 # Prerelease validation
 
+## 1.0.0-rc.1 · Local release candidate
+
+Two Retooled clients used LMP 0.29.2 on one Windows PC. One had the panel and the other used LMP chat alone. The session included deliberate disconnects and server restarts.
+
+| Check | Observed result |
+| --- | --- |
+| Permissions | A trusted pilot retained access after #42 became #57. A nonowner could not renumber the vessel. Stale selections required a fresh list. |
+| Contention | Both clients requested #999 together. One received it and the other retained its original number. |
+| Flight | The capsule kept #82 through docking and undocking. The separated probe received a distinct number. Protected staging left debris unnumbered. |
+| Shutdown | After recovery and destruction were recorded, the server was interrupted before cleanup. Restart released both numbers. A separate staging test exposed a stale entry. After the fix, three missing fragments cleared on restart and the parent retained #200. |
+| Fleet | Admin search distinguished the owner from the pilot. A server with 1,001 generated records filled all 999 slots, then reassigned a freed number. A configured custom module qualified. |
+| Languages | Checked localized number help in 14 languages and sampled translated panel layouts. |
+| Upgrade | Starting the candidate on a copy of a 0.5.1 universe preserved all five records and their existing fields. |
+| Offline | 12,773 checks covered permissions, numbering and cleanup logic. |
+
+The fleet test used generated records on a local server. Internet play on separate computers and an overnight session remain untested.
+
 ## 0.5.1 · Vessel numbers and removal
 
 Two isolated Retooled clients connected to a local LMP 0.29.2 server on Windows. One used the GUI and the other used native LMP chat. The run included repeat tests after fixes.
@@ -31,7 +48,7 @@ We downloaded the public 0.5.0 ZIP and installed it on a fresh LMP server with n
 | Rover handoff | The GUI pilot set a four-digit PIN. The other player spectated while the pilot drove. After departure a wrong PIN returned E01 and the correct PIN granted control. |
 | Chat privacy | A standalone four-digit message reached both clients. No tested PIN command appeared in the other player’s public chat. |
 
-The documentation update after this test kept both DLLs byte-for-byte identical. Earlier orbital, EVA and separation checks below used internal build 1.0.0-rc.1.
+The documentation update after this test kept both DLLs byte-for-byte identical. Earlier orbital, EVA and separation checks below used a pre-0.5 internal build labeled 1.0.0-rc.1. The public candidate results are at the top of this page.
 
 ## Installation checks
 
@@ -78,4 +95,4 @@ The server regression, chat and guided terminal checks passed again on 0.5.0. Th
 
 Version 0.14.0 also exercised automated docking and undocking at 193 km, independent PIN changes after separation, restart and an upgrade from a 0.13.1 save. These earlier checks are distinct from the candidate flight tests.
 
-No independent-computer, internet latency, overnight or large live-server test was performed. Local automation exercised game and LMP methods directly. It cannot verify every physical mouse click, language layout, third-party plugin or modpack. See the [guide](Guide.md) for operating limits and recovery steps.
+Local automation exercised game and LMP methods directly. It cannot verify every physical mouse click, language layout, third-party plugin or modpack. See the [guide](Guide.md) for operating limits and recovery steps.

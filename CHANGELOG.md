@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc.1
+
+- Change a protected vessel’s number in Permissions or with `!number`. The owner, PIN and trusted pilots stay the same.
+- Search by name, number or ID and filter by status. Admins can find the owner and active pilot separately.
+- Support additional command modules through an optional server list.
+- Resume pending recovery, destruction and separation checks after a restart.
+- Add localized number help and refresh the installation and fleet guides.
+
 ## 0.5.1 prerelease
 
 - Added server-wide vessel numbers from 1 to 999. Choose one when setting a PIN or keep Auto. Existing eligible vessels receive available numbers on upgrade.
@@ -11,7 +19,7 @@
 
 ## 0.5.0 prerelease
 
-This first packaged prerelease starts a new version sequence. It follows the internal 1.0.0-rc.1 build.
+This first packaged prerelease starts a new version sequence. An earlier internal build used the same version label as the later public 1.0 candidate.
 
 - Separated the download into `Players` and `Hosts` folders for drag-and-drop installation.
 - Consolidated the ZIP documentation into `README.md` for players and hosts and `Commands.md` for chat and terminal examples. Both plugins are unchanged.

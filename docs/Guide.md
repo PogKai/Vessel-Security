@@ -23,8 +23,14 @@ Public vessels have no number. When setting a PIN in flight, leave **Vessel numb
 - LMP still tracks each vessel by its permanent ID. The short number grants no access. Check the ID when names match.
 - Recovery or destruction frees the number once the server confirms removal. Making a craft public frees its number immediately. Other vessels keep theirs. A new launch starts public, even with the same craft file.
 - If all 999 numbers are taken, automatic PIN protection still works. Use the vessel ID and exact player name until the server assigns a free number.
-- Debris and vessels without a command pod, probe core or command seat get no number. Losing electricity, crew or signal alone leaves the number intact. If a protected craft loses its last command part, its PIN stays in place and the number is released. Use the LMP ID to manage it. The server recognizes `ModuleCommand`, `KerbalSeat` and `ModuleKerbalSeat` in LMP’s saved part data. A custom controller that uses none of these modules may not be recognized.
+- Debris and vessels without a command pod, probe core or command seat get no number. Losing electricity, crew or signal alone leaves the number intact. If a protected craft loses its last command part, its PIN stays in place and the number is released. Use the LMP ID to manage it. The server recognizes `ModuleCommand`, `KerbalSeat` and `ModuleKerbalSeat` in LMP’s saved part data. Hosts can [register other command modules](Hosting.md#custom-command-modules).
 - Pilot numbers are personal chat shortcuts. Refresh `!pilots 42` before granting or revoking access and check the name.
+
+### Change a number or find a vessel
+
+Open **LMP → Vessel Security → Permissions**. Enter a name, part of the permanent ID or an exact number such as `#42`, then select **Search**. Click **All** to cycle through flight states. **×** clears both filters. If a stock name is translated in KSP but stored as a localization key on the server, search by number or ID.
+
+Select your craft, type a free number into **Vessel number** and press **Change**. The PIN, owner, trusted pilots and current driver stay the same. In LMP chat, send `!vessels` followed by `!number 42 57` to move vessel 42 to number 57.
 
 ## Chat access without the mod
 

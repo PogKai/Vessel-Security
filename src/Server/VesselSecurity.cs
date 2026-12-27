@@ -19,12 +19,12 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.5.1.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("0.5.1")]
+[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.0.0-rc.1")]
 
 public sealed partial class VesselSecurityPlugin : LmpPlugin
 {
-    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null,int Number=0)
+    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null,int Number=0,bool Removing=false)
     {
         public bool NeedsReset() => Digits!=VesselPin.Length;
     }
@@ -55,6 +55,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
+                LoadControlModules();
                 LoadLocks();
                 LoadIdentityKey();
             }
@@ -145,13 +146,13 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         }
     }
 
-    void Save(Guid id, Entry entry)
+    void Save(Guid id, Entry entry,bool renumber=false)
     {
         var copy=new Dictionary<Guid,Entry>(parked);
         if(entry==null)copy.Remove(id);
         else
         {
-            if(parked.TryGetValue(id,out var old))entry=entry with {Number=old.Number};
+            if(!renumber && parked.TryGetValue(id,out var old))entry=entry with {Number=old.Number};
             else if(entry.Number==0 && HasControls(id)==true)entry=entry with {Number=NextNumber()};
             copy[id]=entry;
         }
@@ -168,6 +169,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
             if(entry==null || entry.Identity)view.Keys.Remove(id);
             view.Changed.Remove(id);
             if(view.Target==id)view.Notified=false;
+            view.ListedShips.Remove(id);
             if(view.SelectedId==id){view.Selected=null;view.Choices=null;}
             if(view.ChatPilots.Values.Any(p=>p.Vessel==id))view.ChatPilots.Clear();
         }
@@ -247,6 +249,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         public bool HostChallenge;
         public DateTime HostUntil,AdminUntil,ChallengeUntil;
         public byte[] Challenge;
+        public readonly HashSet<Guid> ListedShips=new();
         public readonly List<string> PilotNumbers=new();
         public readonly Dictionary<int,ChatPilot> ChatPilots=new();
         public Entry Selected;

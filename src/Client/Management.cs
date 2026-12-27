@@ -29,7 +29,9 @@ namespace VesselSecurity
         string[] rows=Array.Empty<string>();
         byte[] salt,challenge;
         Task<string> proof;
-        int page,fleetPage;
+        int page,fleetPage,filter;
+        string search="",newNumber="";
+        static readonly string[] Filters={"All","Locked","In use","Public"};
         float sent,expiry;
         GameScenes scene;
 
@@ -50,7 +52,8 @@ namespace VesselSecurity
             }
             hosting=changingHost=settingPassword=consoleHelp=false;
             repeat="";
-            staffPage=0;
+            staffPage=filter=0;
+            search=newNumber="";
             showing=false;
             expanded=false;
             owner=pilot=parent="";
@@ -97,7 +100,7 @@ namespace VesselSecurity
             action=operation;
             sent=Time.realtimeSinceStartup;
             confirm=pin=notice="";
-            var payload=string.Join("|",pending,operation,hosting?"host":admin?"admin":"own",operation=="list"?"#":target,arg);
+            var payload=string.Join("|",pending,operation,hosting?"host":admin?"admin":"own",operation=="list"?"#"+"*012"[filter]+":"+Convert.ToBase64String(Encoding.UTF8.GetBytes(search.Trim())):target,arg);
             try{LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(VesselPin.Management,Encoding.ASCII.GetBytes(payload),false);}
             catch(Exception){Error("Offline");}
         }
@@ -133,6 +136,7 @@ namespace VesselSecurity
         void SelectShip(string id,string label)
         {
             target=id;
+            newNumber="";
             title=label;
             page=0;
             Refresh();
@@ -170,7 +174,7 @@ namespace VesselSecurity
             }
             if(pending!="" && Time.realtimeSinceStartup-sent>8)Error("Check your connection and the server's Vessel Security plugin.");
             if(pin!="" && Time.realtimeSinceStartup>=expiry){pin="";if(mode=="pin")Refresh();}
-            bool typing=showing && (mode=="challenge" || mode=="password");
+            bool typing=showing && (mode=="challenge" || mode=="password" || mode=="list" || mode=="detail" && !admin);
             if(typing!=input)
             {
                 input=typing;
@@ -225,7 +229,10 @@ namespace VesselSecurity
                     rows=Array.FindAll(rows,x=>x!="");
                     if(rows.Length>5)throw new FormatException();
                     return;
+                case "numbererror" when !admin && f.Length==3:
+                    mode="detail";notice=f[2];return;
                 case "ok":
+                    if(action=="number"){target=title=search=newNumber="";filter=page=fleetPage=0;Refresh();notice="Saved";return;}
                     if(action=="logout"){CloseManagement();return;}
                     if(hosting && (action=="password" || action=="disable"))
                     {OpenManagement(true);notice="Saved";return;}
@@ -249,7 +256,8 @@ namespace VesselSecurity
             }
         }
 
-        int Footer=>(mode=="staff"?StaffTop:mode=="detail"?181:68)+Math.Max(2,rows.Length)*34+10;
+        int RowHeight=>mode=="list" && admin?58:34;
+        int Footer=>(mode=="staff"?StaffTop:mode=="detail"?181:108)+Math.Max(2,rows.Length)*RowHeight+10;
 
         void OnGUI()
         {
@@ -442,6 +450,17 @@ namespace VesselSecurity
                     if(Button(16,157,126,T("Back"))){target=title="";Refresh();}
                     return;
                 }
+                if(!admin)
+                {
+                    Label(277,86,154,T("Vessel number"));
+                    newNumber=GUI.TextField(new Rect(277,115,55,28),newNumber,3);
+                    if(Button(338,115,93,T("Change")))
+                    {
+                        if(VesselPin.ValidNumber(newNumber))Request("number",newNumber);
+                        else notice="Choose a number from 1 to 999.";
+                        return;
+                    }
+                }
                 if(admin)
                 {
                     if(Button(277,89,154,T(pin==""?"Show PIN":"Hide PIN")))
@@ -454,12 +473,25 @@ namespace VesselSecurity
                 Label(16,147,410,T("Pilot access")+"  •  "+T(occupied?"In use":"Locked")+
                     (parent.Length==32?"  •  "+T("Parent")+" "+parent.Substring(0,8).ToUpperInvariant():""));
             }
-            int y=detail?181:68;
-            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":admin?"No vessels on this page.":"Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),68);
+            else
+            {
+                search=GUI.TextField(new Rect(14,69,188,29),search,64);
+                bool submit=Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Return;
+                if(Button(207,69,83,T("Search")) || submit)
+                {
+                    if(submit)Event.current.Use();
+                    page=fleetPage=0;Refresh();return;
+                }
+                if(Button(295,69,98,T(Filters[filter])))
+                {filter=(filter+1)%(admin?4:3);page=fleetPage=0;Refresh();return;}
+                if(Button(398,69,33,"×")){search="";filter=page=fleetPage=0;Refresh();return;}
+            }
+            int y=detail?181:108;
+            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":admin || search!="" || filter!=0 || page>0?"No vessels on this page.":"Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),68);
             foreach(string row in rows)
             {
                 string[] f=row.Split(',');
-                if(f.Length!=3 && (detail || f.Length!=4))continue;
+                if(f.Length!=3 && (detail || f.Length!=4 && f.Length!=6))continue;
                 string name;
                 try{name=Encoding.UTF8.GetString(Convert.FromBase64String(detail?f[0]:f[1]));}
                 catch(FormatException){continue;}
@@ -468,9 +500,20 @@ namespace VesselSecurity
                     if(f[0].Length!=32)continue;
                     if(name.StartsWith("#autoLOC_"))name=Localizer.Format(name);
                     if(name=="")name=T("Unnamed vessel");
-                    var label=(f.Length==4 && VesselPin.ValidNumber(f[3])?"#"+f[3]+"  ":"")+name+"  ·  "+f[0].Substring(0,8).ToUpperInvariant();
+                    var label=(f.Length>=4 && VesselPin.ValidNumber(f[3])?"#"+f[3]+"  ":"")+name+"  ·  "+f[0].Substring(0,8).ToUpperInvariant();
                     if(Button(14,y,304,label)){SelectShip(f[0],label);return;}
                     Label(326,y,112,T(f[2]=="2"?"Public":f[2]=="1"?"In use":"Locked"));
+                    if(admin && f.Length==6)
+                    {
+                        try
+                        {
+                            string parentName=Encoding.UTF8.GetString(Convert.FromBase64String(f[4]));
+                            string driver=Encoding.UTF8.GetString(Convert.FromBase64String(f[5]));
+                            Label(18,y+29,209,T("Owner")+"  "+(parentName==""?"—":parentName),23);
+                            Label(228,y+29,202,T("Pilot")+"  "+(driver==""?"—":driver),23);
+                        }
+                        catch(FormatException){}
+                    }
                 }
                 else
                 {
@@ -485,7 +528,7 @@ namespace VesselSecurity
                     if(admin && !occupied && f[2]=="1" && Button(288,y,144,T("Transfer ownership")))
                     {Ask("recover",f[0],name);return;}
                 }
-                y+=34;
+                y+=RowHeight;
             }
             y=Footer;
             if(!detail && admin && authenticated && !hosting && Button(14,y,114,T("Host"))){OpenHost();return;}
@@ -500,7 +543,7 @@ namespace VesselSecurity
                 if(Button(222,y+38,209,T("Make public"),true))Ask("clear");
             }
             string hint=notice!=""?T(notice):detail?"✓  "+T("Trusted pilot")+"    •    "+T("Resume control"):
-                admin?T("Protected vessels and active public vessels"):T("My vessels")+"  •  "+T("Protected");
+                T("Search")+"   •   #42   /   ID   /   "+T("Vessel")+(admin?"   /   "+T("Owner")+"   /   "+T("Pilot"):"");
             Label(16,(int)bounds.height-48,414,hint,39);
         }
     }

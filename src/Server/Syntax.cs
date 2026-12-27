@@ -8,6 +8,7 @@ public sealed partial class VesselSecurityPlugin
     static (string usage,string purpose,int min,int max) Spec(string cmd)=>cmd switch
     {
         "!vessels"=>("!vessels [PAGE]","Permissions",0,2),
+        "!number"=>("!number SHIP NEW","Vessel number",2,2),
         "!pilots"=>("!pilots ID [PAGE]","Trusted pilots",1,2),
         "!allow"=>("!allow ID PLAYER","Allow",1,64),
         "!revoke"=>("!revoke ID PLAYER","Revoke",1,64),
@@ -35,6 +36,7 @@ public sealed partial class VesselSecurityPlugin
             "!pinhelp"=>"!help unlock",
             _=>spec.purpose
         };
+        if(cmd=="!number"){Reply(c,reason??spec.purpose,"• !vessels → !number 42 57 •","Usage",spec.usage,"• 1–999");return;}
         if(cmd=="!vessels")
         {
             Reply(c,reason??spec.purpose,"•","Usage",spec.usage,"• !pilots 1 • !vessels ID [PAGE]","Trusted pilots");

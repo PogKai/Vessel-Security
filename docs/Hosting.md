@@ -4,7 +4,7 @@
 
 ## Install the server plugin
 
-1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-0.5.1.zip` to a temporary folder and open it. [Upgrading from an older version?](#upgrading-to-vessel-security)
+1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-1.0.0-rc.1.zip` to a temporary folder and open it. [Upgrading from an older version?](#upgrading-to-vessel-security)
 2. Install the plugin on the machine running LMP. Choose one method.
    - **Local server** — Open `Hosts` and drag `Plugins` beside `Server.exe`. Merge folders. If merging is unavailable, copy only `VesselSecurity.Server.dll` into the existing `Plugins` directory.
    - **Remote server** — Upload `Hosts/Plugins/VesselSecurity.Server.dll` to the server’s `Plugins` directory.
@@ -49,6 +49,14 @@ Open **LMP → Vessel Security → Admin** and sign in with the shared password.
 
 Share the admin password only with people you trust to see **every protected PIN**. Revoking a session signs the admin out. Change the shared password to prevent them signing back in.
 
+## Find a vessel
+
+In **Admin**, search by name, `#42`, LMP ID, owner or current pilot. The state filter cycles through **All**, **Locked**, **In use** and **Public**. Public vessels appear only while piloted. Select a result to check the full ID before a transfer. Owners change numbers in their own **Permissions** view.
+
+## Custom command modules
+
+Pods, probes and external seats using `ModuleCommand`, `KerbalSeat` or `ModuleKerbalSeat` work by default. For a modded controller with a different saved module name, add that exact name on its own line in `Universe/RVS/ControlModules.txt` and restart LMP. This optional file accepts up to 64 names. Only list modules that can command a vessel. Crew seats, antennas and control surfaces alone do not qualify.
+
 ## Recover a vessel
 
 1. Verify the request with the owner. Have them join from the new device with the exact LMP name they want to keep.
@@ -62,9 +70,11 @@ Share the admin password only with people you trust to see **every protected PIN
 
 **Check for old DLLs first.** Merging folders leaves older plugins with different names in place. Stop KSP and LMP, back up the universe and move any `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` and `Plugins/RVS.dll` outside the game and server. Leave `RetooledSecurity/PluginData/Keys` and `Universe/RVS` in place. Install the new files using the same drag-and-drop steps as a fresh install.
 
+**From 0.5.1** — Stop LMP, back up the universe and replace the server DLL. Keep `Universe/RVS` intact. Update the player DLL with KSP closed for fleet search and renumbering in Permissions.
+
 **From 0.5.0** — Stop LMP, back up the universe and replace the server plugin. Existing eligible locks receive free numbers on startup. The server checks saved command modules independently of crew and electric charge. It keeps PIN records for craft that lose their last command part, but releases the number. Keep the entire `Universe/RVS` folder. Players can update the client DLL for the number picker and **Copy name**, or use LMP chat.
 
-**From internal builds 0.13.x, 0.14.0 or 1.0.0-rc.1** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
+**From internal builds 0.13.x or 0.14.0** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
 
 **Server upgrade** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
 

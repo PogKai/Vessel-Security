@@ -10,7 +10,7 @@ public sealed partial class VesselSecurityPlugin
 {
     static string CommandName(string name)=>name switch
     {
-        "!vessels" or "!pilots" or "!allow" or "!revoke"=>name,
+        "!vessels" or "!pilots" or "!allow" or "!revoke" or "!number"=>name,
         "!language" or "!lang"=>"!language",
         "!security" or "!status"=>"!status",
         "!rvs" or "!help" or "!pinhelp"=>"!pinhelp",
@@ -186,7 +186,7 @@ public sealed partial class VesselSecurityPlugin
         if(!ValidateChat(c,args))return;
         string cmd=args[0];
         if(cmd=="!language"){SetLanguage(c,args);return;}
-        if(cmd is "!vessels" or "!pilots" or "!allow" or "!revoke"){PermissionChat(c,args);return;}
+        if(cmd is "!vessels" or "!pilots" or "!allow" or "!revoke" or "!number"){PermissionChat(c,args);return;}
         if(cmd=="!pinhelp")
         {
             Reply(c,"!status","Status","• !lock [PIN [NUMBER]]","Set PIN","• !unlock PIN","Guest access",

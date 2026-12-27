@@ -8,11 +8,11 @@
 
 <br>
 
-[![Prerelease](https://img.shields.io/badge/prerelease-v0.5.1-2b7bb9?style=flat-square)](https://github.com/PogKai/Vessel-Security/releases/tag/v0.5.1)
+[![Prerelease](https://img.shields.io/badge/prerelease-v1.0.0--rc.1-2b7bb9?style=flat-square)](https://github.com/PogKai/Vessel-Security/releases/tag/v1.0.0-rc.1)
 [![LunaMultiplayer](https://img.shields.io/badge/LunaMultiplayer-0.29.2-4c9a4c?style=flat-square)](#install)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey?style=flat-square)](LICENSE.md)
 
-**[Download ZIP](https://github.com/PogKai/Vessel-Security/releases/download/v0.5.1/Vessel-Security-0.5.1.zip)**
+**[Download ZIP](https://github.com/PogKai/Vessel-Security/releases/download/v1.0.0-rc.1/Vessel-Security-1.0.0-rc.1.zip)**
 &nbsp;·&nbsp; [Commands](docs/Commands.md)
 &nbsp;·&nbsp; [Player guide](docs/Guide.md)
 &nbsp;·&nbsp; [Hosting](docs/Hosting.md)
@@ -39,7 +39,7 @@ Park a rover on the Mun, log off and come back tomorrow. Give a friend permissio
 
 **Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-1. Extract **Vessel-Security-0.5.1.zip** into a temporary folder.
+1. Extract **Vessel-Security-1.0.0-rc.1.zip** into a temporary folder.
 2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
 3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
 4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
@@ -60,7 +60,7 @@ Park a rover on the Mun, log off and come back tomorrow. Give a friend permissio
 
 For the management menus, run `/vs password` in the server terminal. Choose **1** for the private host password. Run it again and choose **2** for the shared admin password. [Host setup](docs/Hosting.md#set-up-the-two-passwords)
 
-Tested with LunaMultiplayer 0.29.2 on Windows. [Upgrading an existing install](docs/Hosting.md#upgrading-to-vessel-security) · [Removing the mod](docs/Hosting.md#removing-vessel-security)
+**Release candidate** · Internet testing on separate computers is still pending. Tested with LunaMultiplayer 0.29.2 on Windows. [Upgrading an existing install](docs/Hosting.md#upgrading-to-vessel-security) · [Removing the mod](docs/Hosting.md#removing-vessel-security)
 
 <br>
 
@@ -78,7 +78,7 @@ Forgot the PIN? Resume as the owner and choose **View current PIN** or **Reset P
 
 ## Let a friend fly
 
-Open **LMP → Vessel Security → Permissions**. Two craft can share a name, so check the ID beside the one you want.
+Open **LMP → Vessel Security → Permissions**. Search by name, ID or `#42`. You can change a number here without resetting the PIN or trusted pilots. Two craft can share a name, so check the ID beside the one you want.
 
 <img src="docs/images/permissions.png" alt="Permissions lists vessel numbers, permanent IDs and lock status" width="446">
 
@@ -102,6 +102,7 @@ Use **Revoke** to remove access, even while the player is offline. If they alrea
 | `!unlock` | Resume as owner or trusted pilot. Guests use `!unlock 0472` with the actual PIN. |
 | `!vessels` | Find your rover’s number and ID. |
 | `!pilots 1` | List pilots for vessel 1. Check the name under **Allow**. |
+| `!number 42 57` | Move your listed vessel from #42 to #57 if available. |
 | `!allow 1 2` | Trust pilot 2 on vessel 1. Use the numbers from your lists. |
 | `!revoke 1 2` | Remove pilot 2 after checking the latest `!pilots 1` list. |
 
@@ -112,6 +113,8 @@ Use **Revoke** to remove access, even while the player is offline. If they alrea
 ## Running a server
 
 Type `/vs` in the **server terminal** and choose **Passwords**. Set a private host password and a separate shared admin password. Only share the admin password with people you trust to see every protected PIN.
+
+<img src="docs/images/fleet.png" alt="Fleet search with separate owner and current pilot fields" width="446">
 
 - **Admin** manages the fleet, trusted pilots and ownership recovery.
 - **Admin → Host** controls passwords, sessions and the private welcome message. The greeting points players to `!help` once per connection by default.

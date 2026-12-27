@@ -59,6 +59,7 @@ No command displaces a seated pilot. If the vessel just changed hands, wait for 
 
 ```text
 !vessels [PAGE]
+!number SHIP NEW
 !pilots SHIP [PAGE]
 !allow SHIP PILOT
 !revoke SHIP PILOT
@@ -71,6 +72,8 @@ Vessel numbers are saved across restarts. Pilot numbers are personal and last fo
 3. Send `!allow 1 2` while Sam is online. Sam selects the parked rover and sends `!unlock`.
 4. Send `!pilots 1` again. Check that **2. Sam Kerman** appears under **Trusted pilots**.
 5. To remove access, send `!revoke 1 2`. Sam can be offline. If Sam is driving, access ends on departure.
+
+**Change a number** — Send `!vessels` and find your craft. If its number is 42, send `!number 42 57` to change it to 57. Use a free number from 1 to 999. The current number must appear on your most recent vessel page. If you prefer, use the full LMP ID instead of the current number. Your PIN and trusted pilots stay the same.
 
 **More results** — `!vessels 2` lists the next five craft. `!pilots 1 2` opens page two of vessel 1’s pilots. Only the latest pilot page is active. Refresh the pilot list after changes. After reconnecting, start again with `!vessels`.
 

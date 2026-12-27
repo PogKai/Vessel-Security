@@ -14,7 +14,17 @@ public sealed partial class VesselSecurityPlugin
     DateTime nextScan;
     int nextNumber=1;
 
-    static bool? HasControls(Guid id)
+    string[] extraControls=Array.Empty<string>();
+
+    void LoadControlModules()
+    {
+        var file=Path.Combine(Path.GetDirectoryName(path),"ControlModules.txt");
+        extraControls=File.Exists(file)?File.ReadLines(file).Select(x=>x.Trim())
+            .Where(x=>x.Length is >0 and <=128 && x.All(ch=>char.IsLetterOrDigit(ch) || ch is '_' or '.'))
+            .Distinct().Take(64).ToArray():Array.Empty<string>();
+    }
+
+    bool? HasControls(Guid id)
     {
         if(!VesselStoreSystem.CurrentVessels.TryGetValue(id,out var ship))return null;
         var type=ship.Fields?.GetSingle("type")?.Value;
@@ -22,7 +32,8 @@ public sealed partial class VesselSecurityPlugin
         var parts=ship.Parts?.GetAllValues();
         if(parts==null || parts.Count==0)return null;
         return parts.Exists(part=>part.Modules!=null && (part.Modules.GetSingle("ModuleCommand")!=null ||
-            part.Modules.GetSingle("KerbalSeat")!=null || part.Modules.GetSingle("ModuleKerbalSeat")!=null));
+            part.Modules.GetSingle("KerbalSeat")!=null || part.Modules.GetSingle("ModuleKerbalSeat")!=null ||
+            extraControls.Any(name=>part.Modules.GetSingle(name)!=null)));
     }
 
     int NextNumber(HashSet<int> used=null)
@@ -105,6 +116,8 @@ public sealed partial class VesselSecurityPlugin
             WriteAtomic(path,JsonSerializer.SerializeToUtf8Bytes(parked));
             Console.WriteLine("Vessel Security restored locks from the last validated snapshot.");
         }
+        foreach(var (id,entry) in parked)
+            if(entry.Removing)removals[id]=DateTime.UtcNow.AddSeconds(15);
         AssignMissingNumbers();
         WriteAtomic(path+".bak",JsonSerializer.SerializeToUtf8Bytes(parked));
     }
@@ -130,6 +143,12 @@ public sealed partial class VesselSecurityPlugin
         release.Lock=holder;
         release.LockResult=true;
         Server.Server.MessageQueuer.SendToAllClients<LmpCommon.Message.Server.LockSrvMsg>(release);
+    }
+
+    void MarkRemoval(Guid id)
+    {
+        if(!parked[id].Removing)Save(id,parked[id] with {Removing=true});
+        removals[id]=DateTime.UtcNow.AddSeconds(15);
     }
 
     bool Retiring(Guid id)=>removals.ContainsKey(id) && !VesselStoreSystem.VesselExists(id);
@@ -161,7 +180,15 @@ public sealed partial class VesselSecurityPlugin
                         (updates??=new(parked))[id]=entry with {Number=number};
                     }
                 }
-                if(removals.TryGetValue(id,out var pending) && now>=pending)removals.Remove(id);
+                if(removals.TryGetValue(id,out var pending) && now>=pending)
+                {
+                    if(entry.Removing)
+                    {
+                        updates??=new(parked);
+                        updates[id]=updates[id] with {Removing=false};
+                    }
+                    else removals.Remove(id);
+                }
                 continue;
             }
             if(!observed.Contains(id) && !removals.ContainsKey(id))continue;
@@ -175,6 +202,8 @@ public sealed partial class VesselSecurityPlugin
         var copy=updates??new Dictionary<Guid,Entry>(parked);
         foreach(var id in expired)copy.Remove(id);
         Persist(copy);
+        foreach(var (id,until) in removals.ToArray())
+            if(now>=until && parked.TryGetValue(id,out var active) && !active.Removing && VesselStoreSystem.VesselExists(id))removals.Remove(id);
         foreach(var id in expired)
         {
             InvalidateAccess(id,null);

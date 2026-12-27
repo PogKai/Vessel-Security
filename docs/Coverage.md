@@ -18,6 +18,14 @@ mindmap
       Public until protected
       One record per vessel GUID
       No part or craft dependencies
+      Server numbers 1 to 999
+        Automatic or chosen when protected
+        Renumber without changing PIN or pilots
+        Skip debris and craft without a controller
+        Keep numbers during power loss
+        Resume pending cleanup after restart
+      Search by vessel name, ID or number
+      Admin search by owner or active pilot
       Standard in-game GUI
         Players without the mod use LMP chat
         Send one private welcome with !help per connection by default

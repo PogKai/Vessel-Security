@@ -1,6 +1,6 @@
-# Vessel Security 0.5.1
+# Vessel Security 1.0.0-rc.1
 
-Kerbal Space Program · LunaMultiplayer 0.29.2 · Prerelease
+Kerbal Space Program · LunaMultiplayer 0.29.2 · Release candidate pending internet testing
 
 Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the PIN. The server enforces access for everyone.
 
@@ -10,7 +10,7 @@ Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the
 
 **Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-1. Extract **Vessel-Security-0.5.1.zip** into a temporary folder.
+1. Extract **Vessel-Security-1.0.0-rc.1.zip** into a temporary folder.
 2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
 3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
 4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
@@ -20,6 +20,8 @@ Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the
 | Player | `Players` | Drag `GameData` | KSP folder containing `KSP_x64.exe` |
 | Local host | `Hosts` | Drag `Plugins` | LMP folder containing `Server.exe` |
 | Remote host | `Hosts/Plugins` | Upload `VesselSecurity.Server.dll` | `Plugins` on the LMP server |
+
+**Updating from 0.5.1 or an older internal build?** Replace the DLLs for your role even if an internal build shows the same version. Keep `Universe/RVS` on the server.
 
 **Merge folders.** Leave `Players` and `Hosts` behind. If prompted to replace an entire folder, cancel and copy its contents into the matching folder instead. Keep other mods and plugins intact.
 
@@ -34,6 +36,8 @@ Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the
 ## Players
 
 While flying a public craft, open **LMP → Vessel Security**. Choose **Set PIN** and enter four digits twice, or choose **Generate random PIN**. The vessel locks when you leave. Each launch starts public, even if you reuse a design. In the editor, **Open on next flight** brings up the controls after launch.
+
+**Change a number** — Open Permissions, search by name, ID or `#42` and select the craft. Change its number without resetting the PIN or trusted pilots. In chat, send `!vessels`, then `!number 42 57` to change #42 to #57.
 
 ### Returning to a vessel
 
@@ -84,6 +88,10 @@ Open **LMP → Vessel Security → Admin** and sign in with the shared password.
 - **Signing out** — Use **Log out**. Closing the window leaves the session active until disconnect or 15 minutes of inactivity. Rotate the shared password to prevent a former admin signing back in.
 
 The default welcome directs each joining player to `!help` once per connection. Disabling it leaves protection and private command replies active. [Terminal commands](Commands.md#server-terminal)
+
+### Custom command parts
+
+Pods, probes and external command seats work with their usual KSP modules. For a custom controller, put its saved command module name on a separate line in `Universe/RVS/ControlModules.txt` and restart LMP. Leave this file out for stock parts.
 
 ### Recovery and backups
 

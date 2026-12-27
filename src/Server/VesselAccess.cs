@@ -67,10 +67,10 @@ public sealed partial class VesselSecurityPlugin
         }
     }
 
-    void Inherit(Guid from,Guid to)
+    void Inherit(Guid from,Guid to,bool pendingSplit=false)
     {
         var source=parked[from];
-        Save(to,source with {Source=source.Source??from,Pilots=null,Number=0});
+        Save(to,source with {Source=source.Source??from,Pilots=null,Number=0,Removing=pendingSplit});
         Reserve(to);
     }
 
@@ -82,7 +82,7 @@ public sealed partial class VesselSecurityPlugin
         var owner=LockSystem.LockQuery.GetControlLockOwner(child);
         if(!string.IsNullOrEmpty(owner) && owner!=c.PlayerName)return true;
         if(VesselStoreSystem.VesselExists(child) && !Fresh(c,child))return true;
-        Inherit(parent,child);
+        Inherit(parent,child,true);
         removals[child]=DateTime.UtcNow.AddMinutes(2);
         if(!VesselStoreSystem.VesselExists(child))spawn[child]=(c,DateTime.UtcNow.AddSeconds(10));
         return false;
@@ -118,7 +118,7 @@ public sealed partial class VesselSecurityPlugin
         }
         if(!parked[removed].Identity || !VesselStoreSystem.VesselExists(survivor))return true;
         Inherit(removed,survivor);
-        removals[removed]=DateTime.UtcNow.AddSeconds(15);
+        MarkRemoval(removed);
         Spectate(c,survivor);
         return false;
     }
@@ -153,7 +153,7 @@ public sealed partial class VesselSecurityPlugin
             if(remove.Reason?.StartsWith("Coupled/Docked",StringComparison.Ordinal)==true ||
                OwnerProof(c,id)==null)return true;
             if(remove.Reason is "Recovered" or "Terminated" or "Destroyed" or "Recovered/Terminated")
-                removals[id]=DateTime.UtcNow.AddSeconds(15);
+                MarkRemoval(id);
         }
         return false;
     }
