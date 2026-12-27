@@ -10,8 +10,8 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.0.0-rc.1")]
+[assembly:System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.5.0")]
 
 namespace VesselSecurity
 {

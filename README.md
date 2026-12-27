@@ -1,6 +1,6 @@
 # Vessel Security
 
-**Kerbal Space Program · LunaMultiplayer 0.29.2 · 1.0.0-rc.1**
+**Kerbal Space Program · LunaMultiplayer 0.29.2 · 0.5.0 prerelease**
 
 Park a rover on the Mun, share it with a friend, and come back to it later. Vessel Security lets the pilot protect an individual vessel with a four-digit PIN. Public vessels keep normal LMP behavior. The mod includes the in-game GUI. Players who join without Vessel Security use LMP chat for vessel access. The server enforces the same locks for everyone.
 
@@ -14,7 +14,7 @@ Park a rover on the Mun, share it with a friend, and come back to it later. Vess
 | Server host | Stop LMP and back up the universe. Copy `Server/Plugins/VesselSecurity.Server.dll` into the server’s `Plugins` folder. Restart and check for `Vessel Security ready`. Hosts who also play follow both steps. |
 | Player without Vessel Security | Join with your existing LMP installation. Use the chat commands below for all vessel access. |
 
-Use **Vessel-Security-1.0.0-rc.1.zip** for installation. GitHub’s source archive contains the C# source. Existing installations should follow the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security).
+Use [Vessel-Security-0.5.0.zip](https://github.com/PogKai/Vessel-Security/releases/download/v0.5.0/Vessel-Security-0.5.0.zip) for installation. GitHub’s source archive contains the C# source. Existing installations should follow the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security).
 
 ## Protect your first vessel
 
@@ -60,3 +60,7 @@ Back up the **entire universe**, including `Universe/RVS`. The database and iden
 Tested with the LMP 0.29.2 server and two modded KSP installations on Windows. The panel uses the existing LMP interface and Harmony. KSP, LunaMultiplayer and Harmony are separate dependencies and are not bundled here.
 
 Server code is in [src/Server](src/Server), the in-game GUI in [src/Client](src/Client), and shared PIN and language definitions in [src/Shared](src/Shared).
+
+## License
+
+Copyright © 2026 PogKai · [CC BY-NC-SA 4.0](LICENSE.md)

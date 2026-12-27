@@ -1,4 +1,4 @@
-# Vessel Security 1.0.0-rc.1 • LunaMultiplayer 0.29.2
+# Vessel Security 0.5.0 prerelease • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The in-game GUI comes standard with Vessel Security. Players who join without the mod use LMP chat to manage vessels and enter PINs. The server enforces the same protections for everyone.
 
@@ -119,7 +119,9 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 
 ## Upgrading to Vessel Security
 
-**From 0.13.x or 0.14.0** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
+**From internal builds 0.13.x, 0.14.0 or 1.0.0-rc.1** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
+
+**Server upgrade** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
 
 **From older versions** — Stop KSP and the server. Back up the complete universe. Replace the old server plugin **Plugins/RVS.dll** with **Plugins/VesselSecurity.Server.dll**. Players upgrading the GUI should remove the old **GameData/RetooledSecurity/Plugins/RetooledSecurity.dll** and install **GameData/VesselSecurity/Plugins/VesselSecurity.dll**. Keep any older PluginData/Keys directory. Do not load both versions together.
 
@@ -203,3 +205,7 @@ Keep a separate backup of the full universe and server key. Vessel Security writ
 The server authorizes piloting by connection and vessel GUID. It rejects unauthorized control requests, releases and protected state changes. Temporary driving rights end on departure or disconnect. Locks persist through restarts. Each new record contains a salted PIN verifier, a vessel-specific owner fingerprint and an encrypted PIN for owner display. New records also have a server-keyed filter to reject incorrect PINs quickly. Vessel Security also stores an encrypted owner name and PIN for admin display using the server identity key. Trusted pilot names are stored alongside their vessel-specific fingerprints. Vessel Security does not store raw device IDs in the lock records. LMP may log names and device IDs. Protect server logs and backups.
 
 Use with a trusted group. Four digits give 10,000 choices and retries have no cooldown. This cannot guarantee protection from guessing, impersonation, hostile server operators, other plugins, collisions, weapons or all peer-simulated physics. Check protection after docking, splitting or any change of vessel GUID. An unprotected craft can be claimed by its current pilot.
+
+## License
+
+Copyright © 2026 PogKai · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)

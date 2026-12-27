@@ -1,8 +1,8 @@
-# Release candidate validation
+# Prerelease validation
 
-**Vessel Security 1.0.0-rc.1 · LunaMultiplayer 0.29.2 · Windows**
+**Vessel Security 0.5.0 · LunaMultiplayer 0.29.2 · Windows**
 
-Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The unified ZIP contains the same two DLLs used in these tests.
+Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The flight tests used internal build 1.0.0-rc.1. The 0.5.0 rebuild changed only the version metadata in the plugin sources.
 
 ## Server compatibility
 
@@ -22,6 +22,8 @@ After EVA boarding, the chat-only client could retain the stale count even after
 **If the vessel looks wrong, reconnect before flying or boarding again.** Check the short ID with `!status`, especially when two craft have the same name.
 
 ## Automated results
+
+The server regression, chat and guided terminal checks passed again on 0.5.0. The fleet and interrupted-save results below are from the internal build.
 
 | Check | Result |
 | --- | --- |
