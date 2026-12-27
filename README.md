@@ -10,7 +10,11 @@ The server recognizes a returning owner by the exact LMP name and device identif
 
 Install the server plugin to enable protection. The in-game panel is optional. While piloting a public vessel, choose **Set PIN** in the LMP window or use `!lock` in chat. Check for a private response to `!pinhelp` before sending a PIN. Ordinary chat is public.
 
-## New in 0.11.0
+## New in 0.11.1
+
+Boarding a locked ship now keeps the Kerbal in the server save while the pilot enters a PIN. The optional panel can refresh a stale spectator crew count and return focus to the protected ship if KSP loses the selection during coupling. This update also fixes ownership recovery for separated vessels using legacy credentials.
+
+## Docking and boarding
 
 When LMP reports an unauthorized docking or EVA boarding attempt, the server blocks the change and privately tells the player how to get control. LMP applies spectator controls when the protected vessel is active. Unlock before docking when possible.
 

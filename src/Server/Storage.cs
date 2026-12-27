@@ -43,6 +43,8 @@ public sealed partial class RoverSecurity
         nextScan=default;
         if(!File.Exists(path) && !File.Exists(path+".bak"))
         {
+            if(File.Exists(path+".previous"))
+                throw new InvalidDataException("Both current lock database copies are missing.");
             parked=new();
             return;
         }

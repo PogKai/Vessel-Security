@@ -1,4 +1,4 @@
-# Vessel Security 0.11.0 · Acceptance map
+# Vessel Security 0.11.1 · Acceptance map
 
 ```mermaid
 mindmap
@@ -39,8 +39,14 @@ mindmap
         Privately suggest unlock or owner resume
         Apply held boarding only after matching authorization
         Discard pending boarding on timeout or competing grant
+        Retain tracked EVA until the server sees the occupied seat
+        Suppress duplicate EVA during sync for the boarding player
+        Repair stale spectator roster in the overlay
+        Restore missing focus on a guarded survivor in the overlay
       Preserve ownership on split and undock
       Decline conflicting protected merges
+        Refresh the saved vessel for the affected spectator
+        Block duplicate docking removal
       Keep active driver in control
       Distinguish waiting for control from an occupied craft
       Request available control without forcing a takeover
@@ -64,6 +70,7 @@ mindmap
       Recover to one verified player while parked
       Restore state on restart
       Automatically mirror lock records
+      Block controls if only an outdated snapshot survives
       Retire confirmed removals after a grace period
       List protected vessels
       Clear one lock from the console

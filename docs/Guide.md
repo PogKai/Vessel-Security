@@ -1,4 +1,4 @@
-# Retooled Vessel Security 0.11.0 • LunaMultiplayer 0.29.2
+# Retooled Vessel Security 0.11.1 • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
 
@@ -25,7 +25,7 @@ In LMP chat, type `!language` to see the choices. Use `!language fr` for French,
 | cs | Čeština | ru | Русский |
 | ja | 日本語 | zh | 简体中文 |
 
-Each DLL contains its own translations. This package includes server and overlay 0.11.0. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
+Each DLL contains its own translations. This package includes server and overlay 0.11.1. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
 
 ## Private command help
 
@@ -87,11 +87,15 @@ RVS uses the LMP name exactly, including capitalization, and the device identifi
 
 When LMP reports an attempted docking or boarding of a protected vessel, RVS checks the current pilot. An unauthorized pilot receives a private message and a control correction. LMP switches the player to spectating when that vessel is active. If another pilot is seated, wait for them to leave. Otherwise, select the parked vessel and use `!unlock PIN` or the keypad. The owner can use `!resume`. Repeated contact with the same vessel is grouped to limit duplicate prompts.
 
-RVS rejects unauthorized changes to the protected craft. A local animation may occur before LMP receives the correction. For a parked craft, the server can hold a matching boarding update of up to 2 MiB for 30 seconds. It applies that update only if the same connection gains control of the same protected vessel in time. A rejected docking is never replayed. Unlock before docking if possible. If KSP loses focus during docking, select the protected craft again and check `!status` before entering your PIN. A spectator can see a stale crew count even after the server records the boarding. Return to the Space Center and reload the vessel before making further crew changes.
+RVS rejects unauthorized changes to the protected craft. A local animation may occur before LMP receives the correction. For a parked craft, the server can hold a matching boarding update of up to 2 MiB for 30 seconds. It applies that update only if the same connection gains control of the same protected vessel in time. A rejected docking is never replayed. Unlock before docking if possible. If KSP loses the active selection during coupling, the overlay can return focus to the loaded, guarded survivor for up to four seconds. Chat-only players may need to reselect it. Check `!status` before entering your PIN.
+
+While the PIN prompt is open, a Kerbal who boarded from a tracked EVA remains outside in the server’s vessel list. LMP may already show the Kerbal aboard on the boarding player's screen. After authorization, the server checks for the Kerbal in the destination’s crew list before retiring the tracked EVA. Disk saves follow LMP’s regular backup interval. If you cancel, disconnect or wait longer than 30 seconds, reload the scene and check the Kerbal's location before boarding again. A late unlock grants control without applying the expired boarding update.
+
+The overlay checks the spectator crew count after LMP reloads the active ship and refreshes the list if it disagrees with the occupied seats. If you still see a stale count, return to the Space Center and reload before moving crew.
 
 - A split or undock reported by the authorized pilot gives the new vessel the original owner and PIN. Future changes apply independently. A temporary guest grant stays with the piloted ID.
 - When the protected vessel is absorbed into a public one, RVS guards the surviving ID where it can confirm the pilot. A rejected merge keeps the original record. Check both craft before removing protection.
-- RVS declines merges between two protected vessels. Arrange for one owner to remove protection before docking them. A guest cannot authorize recovery, deletion or removal of protection.
+- RVS declines merges between two protected vessels. When the protected target is still selected in spectator mode, RVS sends the saved vessel back to the affected player to correct a local join. Arrange for one owner to remove protection before docking them. A guest cannot authorize recovery, deletion or removal of protection.
 - RVS retires locks after a confirmed removal and a grace period. It also checks for vessels seen by the server that subsequently disappear from memory and disk. A lock missing from the universe at startup is kept for host review. Use `/rvs list` and the full GUID to clear a verified orphan.
 
 ## Host installation and console
@@ -113,7 +117,7 @@ Console commands are host-only. There is no master PIN or username exemption. If
 
 ## Backups
 
-Keep a separate backup of the full universe and server key. RVS writes the current lock database atomically, mirrors it to `locks.json.bak` and retains the prior state in `locks.json.previous`. On startup it can restore a missing or malformed primary from the mirror. A damaged primary is kept for inspection. If neither copy can be read, stop the server and restore a known good backup. Check for storage warnings before admitting players. An older snapshot can restore expired PINs or previous owners. Keep all copies private.
+Keep a separate backup of the full universe and server key. RVS writes the current lock database atomically, mirrors it to `locks.json.bak` and retains the prior state in `locks.json.previous`. On startup it can restore a missing or malformed primary from the mirror. A damaged primary is kept for inspection. If both current copies are damaged, or if only `locks.json.previous` remains, RVS blocks control. Stop the server and restore a known good backup. If you remove every copy, RVS has no record of existing locks. Check for storage warnings before admitting players. An older snapshot can restore expired PINs or previous owners. Keep all copies private.
 
 ## What the lock covers
 

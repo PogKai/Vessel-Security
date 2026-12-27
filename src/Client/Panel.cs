@@ -10,7 +10,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.11.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.11.1.0")]
 
 namespace Retooled.Security
 {
@@ -45,6 +45,8 @@ namespace Retooled.Security
         void Start()
         {
             SecurityMenu.Flight=this;
+            PartEvent.onPartCoupled.Add(Coupled);
+            VesselReloadEvent.onLmpVesselReloaded.Add(Reloaded);
             if(!SecurityMenu.Installed)GameEvents.onGUIApplicationLauncherReady.Add(AddToolbar);
             GameEvents.onHideUI.Add(Hide);
             GameEvents.onShowUI.Add(Unhide);
@@ -69,6 +71,8 @@ namespace Retooled.Security
         }
         void OnDestroy()
         {
+            PartEvent.onPartCoupled.Remove(Coupled);
+            VesselReloadEvent.onLmpVesselReloaded.Remove(Reloaded);
             if(SecurityMenu.Flight==this)SecurityMenu.Flight=null;
             GameEvents.onGUIApplicationLauncherReady.Remove(AddToolbar);
             GameEvents.onHideUI.Remove(Hide);
@@ -129,8 +133,58 @@ namespace Retooled.Security
                 Debug.LogWarning("[RVS] "+e.GetType().Name);
             }
         }
+        void Reloaded(Vessel target)
+        {
+            if(target!=null && !target.isEVA && target==FlightGlobals.ActiveVessel)
+                StartCoroutine(RefreshRoster(target));
+        }
+
+        System.Collections.IEnumerator RefreshRoster(Vessel target)
+        {
+            yield return new WaitForSecondsRealtime(1);
+            if(target==null || !target.loaded || target!=FlightGlobals.ActiveVessel ||
+               MainSystem.NetworkState!=ClientState.Running || !LmpClient.VesselUtilities.VesselCommon.IsSpectating)yield break;
+            int seated=0;
+            foreach(var part in target.parts)
+            {
+                if(part==null || part.protoModuleCrew==null || part.protoModuleCrew.Contains(null))yield break;
+                seated+=part.protoModuleCrew.Count;
+            }
+            if(seated!=target.GetCrewCount())target.RebuildCrewList();
+        }
+
+        Guid coupledTarget;
+        float coupledAt;
+
+        void Coupled(Part from,Part to,Guid removed)
+        {
+            if(tracked==Guid.Empty || removed!=tracked || to==null || to.vessel==null ||
+               MainSystem.NetworkState!=ClientState.Running)return;
+            coupledTarget=to.vessel.id;
+            coupledAt=Time.realtimeSinceStartup;
+        }
+
+        void RestoreFocus()
+        {
+            if(coupledTarget==Guid.Empty)return;
+            float elapsed=Time.realtimeSinceStartup-coupledAt;
+            if(MainSystem.NetworkState!=ClientState.Running || !HighLogic.LoadedSceneIsFlight ||
+               elapsed>4 || FlightGlobals.ActiveVessel!=null && FlightGlobals.ActiveVessel.id!=tracked)
+            {
+                coupledTarget=Guid.Empty;
+                return;
+            }
+            if(elapsed<0.5f || FlightGlobals.ActiveVessel!=null || !FlightGlobals.ready)return;
+            var target=FlightGlobals.FindVessel(coupledTarget);
+            if(target==null || !target.loaded || target.rootPart==null ||
+               LockSystem.LockQuery.GetControlLockOwner(coupledTarget)!="RVS-"+coupledTarget.ToString("N"))return;
+            coupledTarget=Guid.Empty;
+            FlightGlobals.ForceSetActiveVessel(target);
+        }
+
         void Update()
         {
+            RestoreFocus();
             var current=FlightGlobals.ActiveVessel;
             if(current!=vessel || (current!=null && current.id!=tracked))
             {

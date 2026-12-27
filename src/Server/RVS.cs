@@ -19,7 +19,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.11.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.11.1.0")]
 
 public sealed partial class RoverSecurity : LmpPlugin
 {
@@ -48,10 +48,15 @@ public sealed partial class RoverSecurity : LmpPlugin
             drivers.Clear();
             warned.Clear();
             viewers.Clear();
+            boardingCommits.Clear();
             next=default;
             path=Path.Combine(ServerContext.UniverseDirectory,"RVS","locks.json");
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            try{LoadLocks();LoadIdentityKey();}
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                LoadLocks();
+                LoadIdentityKey();
+            }
             catch(Exception e)
             {
                 Console.WriteLine("RVS ERROR: storage unavailable. Control blocked. Restore the universe backup. "+e.GetType().Name);
@@ -144,6 +149,7 @@ public sealed partial class RoverSecurity : LmpPlugin
             try{Sweep(DateTime.UtcNow);}
             catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.WriteLine("RVS cleanup delayed. Check storage.");}
             foreach(var id in parked.Keys) Reserve(id);
+            CompleteBoardings();
             foreach(var pair in viewers) NotifyViewer(pair.Key,pair.Value);
         }
     }
@@ -167,7 +173,12 @@ public sealed partial class RoverSecurity : LmpPlugin
         public int? SelectedLanguage;
         public int Language=>SelectedLanguage??AutoLanguage;
         public Boarding Board;
-        public Guid Target,LastContact;
+        public Departure Departing;
+        public Guid LastEva,SavedEva;
+        public bool ProtectedBoard;
+        public DateTime SaveUntil,ReleasedUntil,ReceivedUntil;
+        public Guid Target,LastContact,ReloadTarget;
+        public DateTime ReloadAt;
         public DateTime ContactAgain;
         public DateTime PromptAt;
         public bool Notified, Panel;
@@ -209,7 +220,8 @@ public sealed partial class RoverSecurity : LmpPlugin
 
     void NotifyViewer(ClientStructure c,Viewer view)
     {
-        if(view.Board!=null && view.Board.Until<=DateTime.UtcNow)view.Board=null;
+        UpdateBoarding(c,view);
+        RefreshRejectedMerge(c,view);
         if(view.Panel || !c.Authenticated)return;
         var target=Watching(c,out var occupied);
         if(occupied)target=Guid.Empty;
@@ -235,6 +247,7 @@ public sealed partial class RoverSecurity : LmpPlugin
         {
             return "E01 - Incorrect PIN.";
         }
+        if(View(c).ReloadTarget==id)RefreshRejectedMerge(c,View(c),true);
         LockSystemSender.SendLockAcquireMessage(c,new LockDefinition(LockType.Control,c.PlayerName,id),true);
         drivers[id]=c;
         ConfirmBoarding(c,id,entry);
@@ -339,6 +352,8 @@ public sealed partial class RoverSecurity : LmpPlugin
                 msg.Handled=true;
                 return;
             }
+            if(ready && c.Authenticated && msg.Data is LockReleaseMsgData {Lock.Type:LockType.Control} released)
+                TrackRelease(c,released.Lock.VesselId);
             if(msg.Data is LockAcquireMsgData request && request.Lock?.Type==LockType.Control)
             {
                 var id=request.Lock.VesselId;
@@ -347,6 +362,11 @@ public sealed partial class RoverSecurity : LmpPlugin
                     msg.Handled=true;
                     if(ready && c.Authenticated) {if(parked.ContainsKey(id))Reserve(id);LockSystemSender.SendAllLocks(c);}
                 }
+            }
+            if(ready && c.Authenticated && msg.Data is VesselSyncMsgData sync)
+            {
+                ExcludePendingEva(c,sync);
+                return;
             }
             if(msg.Data is VesselBaseMsgData v && v.VesselMessageType!=VesselMessageType.Sync)
             {

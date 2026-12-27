@@ -51,6 +51,6 @@ public sealed partial class RoverSecurity
         if(owner==null)return;
         var pin=ReadPin(id,old,legacy);
         if(old.SealedPin!=null && pin=="")return;
-        Save(id,pin=="" ? old with {Owner=owner.Hash,Identity=true} : CreateEntry(id,owner,pin));
+        Save(id,pin=="" ? old with {Owner=owner.Hash,Identity=true,Source=null} : CreateEntry(id,owner,pin));
     }
 }

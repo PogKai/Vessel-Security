@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using LmpCommon.Locks;
-using LmpCommon.Message.Client;
+using System.Text;
 using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Server;
@@ -14,33 +13,42 @@ public sealed partial class RoverSecurity
 {
     readonly Dictionary<Guid,(ClientStructure Pilot,DateTime Until)> spawn=new();
 
-    sealed record Boarding(Guid Id,Entry Record,byte[] Data,DateTime Until);
-
-    void ConfirmBoarding(ClientStructure c,Guid id,Entry record)
+    void RefreshRejectedMerge(ClientStructure c,Viewer view,bool granting=false)
     {
-        var pending=View(c).Board;
-        foreach(var viewer in viewers.Values)
-            if(viewer.Board?.Id==id)viewer.Board=null;
-        if(pending==null || pending.Id!=id || pending.Until<=DateTime.UtcNow ||
-           !ReferenceEquals(record,pending.Record) || Denied(c,id) ||
-           !VesselStoreSystem.VesselExists(id))return;
-        var message=ServerContext.ClientMessageFactory.CreateNew<VesselCliMsg,VesselProtoMsgData>();
-        var proto=(VesselProtoMsgData)message.Data;
+        var id=view.ReloadTarget;
+        var now=DateTime.UtcNow;
+        if(id==Guid.Empty || !granting && now<view.ReloadAt)return;
+        if(!c.Authenticated || now>view.ReloadAt.AddSeconds(6) || !Denied(c,id))
+        {
+            view.ReloadTarget=Guid.Empty;
+            return;
+        }
+        if(!granting && Watching(c,out _)!=id)return;
+        view.ReloadTarget=Guid.Empty;
+        string saved=VesselStoreSystem.GetVesselInConfigNodeFormat(id);
+        if(string.IsNullOrEmpty(saved) || Encoding.UTF8.GetByteCount(saved)>10240000)return;
+        var proto=ServerContext.ServerMessageFactory.CreateNewMessageData<VesselProtoMsgData>();
         proto.VesselId=id;
+        proto.GameTime=0;
         proto.ForceReload=true;
-        proto.Reason="Crew boarded";
-        proto.Data=pending.Data;
-        proto.NumBytes=pending.Data.Length;
-        new Server.Message.VesselMsgReader().HandleMessage(c,message);
+        proto.Reason="RVS docking rejected";
+        proto.Data=Encoding.UTF8.GetBytes(saved);
+        proto.NumBytes=proto.Data.Length;
+        MessageQueuer.SendToClient<VesselSrvMsg>(c,proto);
     }
 
-    void Spectate(ClientStructure client,Guid id)
+    void Spectate(ClientStructure client,Guid id,bool reload=false)
     {
         if(!parked.ContainsKey(id) || !Denied(client,id))return;
         Reserve(id);
         var view=View(client);
         var now=DateTime.UtcNow;
         if(view.LastContact==id && now<view.ContactAgain)return;
+        if(reload)
+        {
+            view.ReloadTarget=id;
+            view.ReloadAt=now.AddMilliseconds(800);
+        }
         view.LastContact=id;
         view.ContactAgain=now.AddSeconds(5);
         var holder=LockSystem.LockQuery.GetLock(LmpCommon.Locks.LockType.Control,"",id,"");
@@ -86,7 +94,7 @@ public sealed partial class RoverSecurity
     bool Couple(ClientStructure c,Guid survivor,Guid removed)
     {
         if(survivor==Guid.Empty || removed==Guid.Empty || survivor==removed)return true;
-        if(Denied(c,survivor)){Spectate(c,survivor);return true;}
+        if(Denied(c,survivor)){Spectate(c,survivor,true);return true;}
         var other=LockSystem.LockQuery.GetControlLockOwner(removed);
         if(!parked.ContainsKey(removed))
             return parked.ContainsKey(survivor) && !string.IsNullOrEmpty(other) && other!=c.PlayerName;
@@ -135,23 +143,15 @@ public sealed partial class RoverSecurity
                 }
                 spawn[id]=(c,DateTime.UtcNow.AddSeconds(10));
             }
-            if(Denied(c,id) && proto.Reason is "Crew boarded" or "Parts coupled")
-            {
-                if(proto.Reason=="Crew boarded" && !drivers.ContainsKey(id) &&
-                   proto.Data!=null && proto.NumBytes is >0 and <=2097152 && proto.NumBytes<=proto.Data.Length &&
-                   VesselStoreSystem.VesselExists(id))
-                {
-                    var line=System.Text.Encoding.UTF8.GetString(proto.Data,0,Math.Min(128,proto.NumBytes)).Split('\n')[0].Trim();
-                    if(line.StartsWith("pid = ",StringComparison.Ordinal) && Guid.TryParse(line[6..],out var pid) && pid==id)
-                        View(c).Board=new Boarding(id,parked[id],proto.Data.AsSpan(0,proto.NumBytes).ToArray(),DateTime.UtcNow.AddSeconds(30));
-                }
-                Spectate(c,id);
-            }
+            if(proto.Reason=="Crew boarded")ObserveBoarding(c,proto);
+            if(Denied(c,id) && proto.Reason is "Crew boarded" or "Parts coupled")Spectate(c,id,proto.Reason=="Parts coupled");
         }
         if(Denied(c,id))return true;
+        if(v is VesselRemoveMsgData departure && HoldDeparture(c,departure))return true;
         if(parked.ContainsKey(id) && v is VesselRemoveMsgData remove)
         {
-            if(OwnerProof(c,id)==null)return true;
+            if(remove.Reason?.StartsWith("Coupled/Docked",StringComparison.Ordinal)==true ||
+               OwnerProof(c,id)==null)return true;
             if(remove.Reason is "Recovered" or "Terminated" or "Destroyed" or "Recovered/Terminated")
                 removals[id]=DateTime.UtcNow.AddSeconds(15);
         }
