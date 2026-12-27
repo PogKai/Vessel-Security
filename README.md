@@ -1,4 +1,4 @@
-# Retooled Vessel Security
+# Vessel Security
 
 Optional per-vessel PIN protection for Kerbal Space Program servers running LunaMultiplayer 0.29.2.
 
@@ -8,21 +8,28 @@ The server recognizes a returning owner by the exact LMP name and device identif
 
 ## Using Vessel Security
 
-Install the server plugin to enable protection. The in-game panel is optional. While piloting a public vessel, choose **Set PIN** in the LMP window or use `!lock` in chat. Check for a private response to `!pinhelp` before sending a PIN. Ordinary chat is public.
+Install the server plugin to enable protection. The in-game panel is optional. Check for a private **[Vessel Security]** response to `!help` before sending a PIN. Ordinary chat is public.
 
-## Host controls in 0.12.2
+- `!status` shows the current vessel and actions available to you.
+- `!lock` protects your craft with a random PIN. Use `!lock 0123` to pick your own.
+- `!unlock` resumes a parked craft for owners and trusted pilots. Guests use `!unlock 0123`.
+- `!vessels` lists your craft. Follow with `!vessels ID` for pilots and parked-vessel actions.
 
-Install the server plugin and the optional panel on the host's game. On first start, read the private single-use code in the server terminal. Open **LMP → Vessel Security → Host** and enter it once. RVS remembers one host by LMP name and device. Keep the code private. Use `/rvs pair` at the terminal to issue a replacement if necessary.
+## Host controls in 0.12.4
 
-Use **Host** to manage connected admins, change or disable the shared password, and manage vessels even from the Space Center. **Admin** is for delegated vessel management. If the panel is unavailable, run `/rvs menu` in the interactive server terminal for guided actions or `/rvs help` for direct commands.
+Type `/vs` in the interactive LMP server terminal. Select **1. Passwords**, then **1** for the private host password. Repeat with **2** for the shared admin password. Wait for the hidden prompt each time. Use different passwords of 16–128 printable ASCII characters without leading or trailing spaces. Share only the admin password.
+
+The shortcuts are `/vs password`, `/vs admins`, `/vs vessels` and `/vs help`. The terminal accepts numbered choices and Esc cancels. Existing installations keep their locks and saved passwords. See the [upgrade instructions](docs/Guide.md#upgrading-to-vessel-security) before replacing the plugins.
+
+Open **LMP → Vessel Security → Admin** and sign in with the shared password. **Host** appears in the vessel list only after sign-in and requires the private host password. Change either password here. Changing or disabling shared access signs everyone out, including the host. Use the terminal to restore disabled access. Run `/vs` for guided commands or `/vs help` for syntax.
 
 ## Permissions and administration
 
 Open **LMP → Vessel Security → Permissions** to manage parked craft, grant a trusted pilot access or reset a PIN. Chat-only owners can start with `!vessels`.
 
-Hosts can appoint connected admins or enable an optional shared password. **Admin** shows the owner, current pilot, lock state, trusted pilots and a temporary PIN reveal. Anyone given admin access can read protected PINs. Use disposable game PINs.
+Anyone with the shared password can sign in. **Admin** shows the owner, current pilot, lock state, trusted pilots and a temporary PIN reveal. Anyone given admin access can read protected PINs. Use disposable game PINs.
 
-Use **?** for player help, **Admin → Help** for management and `/rvs help` in the host terminal. The host can also enable a read-only command reference in the admin menu.
+Use **Help** for player help, **Admin → Help** for management and `/vs help` in the host terminal. Only **Host → Help** includes the terminal reference.
 
 ## Docking and boarding
 

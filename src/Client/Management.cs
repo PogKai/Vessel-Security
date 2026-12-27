@@ -9,18 +9,18 @@ using LmpClient.Events;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 using UnityEngine;
-using static Retooled.Security.ClientLanguage;
+using static VesselSecurity.ClientLanguage;
 
-namespace Retooled.Security
+namespace VesselSecurity
 {
     public sealed partial class SecurityMenu
     {
         const int Width=446,Id=0x52A5C2;
-        const string InputId="Retooled.RVS.manage";
+        const string InputId="VesselSecurity.manage";
         static SecurityMenu Instance;
         internal static bool Managing=>Instance!=null && Instance.showing;
         string owner="",pilot="",parent="";
-        bool isPublic,consoleHelp;
+        bool isPublic,consoleHelp,showNew;
         readonly ConcurrentQueue<string> inbox=new ConcurrentQueue<string>();
         Rect bounds;
         bool showing,admin,more,occupied,input,authenticated;
@@ -43,7 +43,12 @@ namespace Retooled.Security
 
         void CloseManagement()
         {
-            hosting=settingPassword=consoleHelp=false;
+            if(hosting && showing && MainSystem.NetworkState==ClientState.Running && action!="logout")
+            {
+                pending="";
+                Request("leave","");
+            }
+            hosting=changingHost=settingPassword=consoleHelp=false;
             repeat="";
             staffPage=0;
             showing=false;
@@ -142,20 +147,30 @@ namespace Retooled.Security
                 var result=proof;
                 proof=null;
                 if(result.IsFaulted)Error("Login failed");
-                else Request(settingPassword?"password":"login",result.Result);
+                else Request(settingPassword?(changingHost?"hostpassword":"password"):"login",result.Result);
                 settingPassword=false;
             }
             while(inbox.TryDequeue(out var text))
             {
+                if(text=="session|admin" || text=="session|host")
+                {
+                    bool saving=hosting && pending!="" && (action=="password" || action=="hostpassword" || action=="disable");
+                    if(showing && admin && !saving && (hosting || text=="session|admin"))
+                    {
+                        OpenManagement(true);
+                        notice="Session ended";
+                    }
+                    continue;
+                }
                 var f=text.Split('|');
                 if(!showing || pending=="" || f.Length<2 || f[0]!=pending)continue;
                 pending="";
                 try{Apply(f);}
                 catch(FormatException){Error("Retry");}
             }
-            if(pending!="" && Time.realtimeSinceStartup-sent>8)Error("Check your connection and the server's RVS plugin.");
+            if(pending!="" && Time.realtimeSinceStartup-sent>8)Error("Check your connection and the server's Vessel Security plugin.");
             if(pin!="" && Time.realtimeSinceStartup>=expiry){pin="";if(mode=="pin")Refresh();}
-            bool typing=showing && (mode=="challenge" || mode=="pair" || mode=="password");
+            bool typing=showing && (mode=="challenge" || mode=="password");
             if(typing!=input)
             {
                 input=typing;
@@ -169,16 +184,10 @@ namespace Retooled.Security
             mode=f[1];
             switch(mode)
             {
-                case "pair" when hosting:
-                    authenticated=false;
-                    password=repeat=pin=owner=pilot=parent=target=title="";
-                    rows=Array.Empty<string>();
-                    return;
                 case "staff" when hosting && f.Length>=5 && f.Length<=10:
                     authenticated=true;
                     more=f[2]=="1";
                     shared=f[3]=="1";
-                    importReady=f[4]=="1";
                     rows=new string[f.Length-5];
                     Array.Copy(f,5,rows,0,rows.Length);
                     rows=Array.FindAll(rows,x=>x!="");
@@ -217,11 +226,14 @@ namespace Retooled.Security
                     return;
                 case "ok":
                     if(action=="logout"){CloseManagement();return;}
+                    if(hosting && (action=="password" || action=="disable"))
+                    {OpenManagement(true);notice="Saved";return;}
+                    if(action=="hostpassword"){OpenHost();notice="Saved";return;}
                     if(hosting && action!="clear" && action!="allow" && action!="revoke" && action!="recover")
                     {
-                        bool paired=action=="pair";
+                        bool signedHost=action=="login";
                         Staff();
-                        if(!paired)notice="Saved";
+                        if(!signedHost)notice="Saved";
                         return;
                     }
                     bool signedIn=action=="login";
@@ -231,15 +243,27 @@ namespace Retooled.Security
                     return;
                 case "pin" when f.Length==3 && VesselPin.Valid(f[2]):
                     if(action=="show")mode="detail";
-                    pin=f[2];expiry=Time.realtimeSinceStartup+30;return;
+                    showNew=false;pin=f[2];expiry=Time.realtimeSinceStartup+30;return;
                 default:Error(f.Length==3?f[2]:"Retry");return;
             }
         }
 
+        int Footer=>(mode=="staff"?210:mode=="detail"?181:68)+Math.Max(2,rows.Length)*34+10;
+
         void OnGUI()
         {
             if(!showing)return;
-            int height=mode=="staff"?430:mode=="password"?312:mode=="pair"?232:mode=="help" || mode=="tips" || mode=="console"?385:mode=="detail"?(isPublic?220:476):mode=="list"?324:204;
+            int height=mode switch
+            {
+                "staff"=>confirm!=""?272:Footer+85,
+                "password"=>312,
+                "help" or "tips" or "console"=>385,
+                "detail"=>confirm!=""?236:isPublic?214:Footer+((occupied && !hosting)?83:121),
+                "list"=>Footer+83,
+                "pin"=>244,
+                "challenge"=>notice!=""?196:174,
+                _=>204
+            };
             if(bounds.width==0)bounds=new Rect((Screen.width-Width)/2,Screen.height/2-180,Width,height);
             bounds.height=height;
             bounds.x=Mathf.Clamp(bounds.x,0,Mathf.Max(0,Screen.width-Width));
@@ -256,7 +280,16 @@ namespace Retooled.Security
         static void Label(int x,int y,int width,string text,int h=28)
         {
             var style=new GUIStyle(GUI.skin.label){richText=false,wordWrap=h>30,clipping=TextClipping.Clip,alignment=TextAnchor.MiddleLeft};
-            GUI.Label(new Rect(x,y,width,h),text,style);
+            var content=new GUIContent(text);
+            if(style.fontSize<=0)style.fontSize=14;
+            while(style.fontSize>11 && (style.wordWrap?style.CalcHeight(content,width)>h:style.CalcSize(content).x>width))style.fontSize--;
+            if(!style.wordWrap && style.CalcSize(content).x>width)
+            {
+                int end=text.Length;
+                while(end>0 && style.CalcSize(content).x>width)content.text=text.Substring(0,--end)+"…";
+                content.tooltip=text;
+            }
+            GUI.Label(new Rect(x,y,width,h),content,style);
         }
         static bool Button(int x,int y,int w,string label,bool danger=false)
         {
@@ -264,7 +297,10 @@ namespace Retooled.Security
             var content=new GUIContent(label);
             if(style.fontSize==0)style.fontSize=13;
             while(style.fontSize>10 && style.CalcSize(content).x>w-4)style.fontSize--;
-            return GUI.Button(new Rect(x,y,w,29),content,style);
+            var tint=GUI.backgroundColor;
+            if(danger)GUI.backgroundColor=new Color(1f,0.48f,0.48f,1f);
+            try{return GUI.Button(new Rect(x,y,w,29),content,style);}
+            finally{GUI.backgroundColor=tint;}
         }
         void Ask(string operation,string arg="",string name="")
         {
@@ -281,9 +317,18 @@ namespace Retooled.Security
             if(mode=="console")
             {
                 Label(16,29,410,T("Server console"));
-                for(int i=0;i<rows.Length;i++)Label(16,57+26*i,410,rows[i]);
+                for(int i=0;i<rows.Length;i++)
+                {
+                    if(rows.Length==5 && rows[0]=="/vs")
+                    {
+                        int y=69+i*49;
+                        Label(16,y,154,rows[i]);
+                        Label(176,y,254,T(i==0?"Vessel Security":i==1?"Change password":i==2?"Admin":i==3?"Vessels":"Help"),42);
+                    }
+                    else Label(16,57+26*i,410,rows[i]);
+                }
                 if(Button(16,335,193,T("Back")))Request("tips","");
-                if(Button(225,335,205,T(hosting?"Close":"Log out"))){if(hosting)CloseManagement();else Request("logout","");}
+                if(Button(225,335,205,T("Log out"))){Request("logout","");}
                 return;
             }
             if(mode=="tips")
@@ -291,20 +336,20 @@ namespace Retooled.Security
                 Label(16,33,205,T(hosting?"Host":"Admin")+"  /  "+T("Help"));
                 if(consoleHelp && Button(220,33,210,T("Server console"))){Request("console","");return;}
                 Label(16,70,410,T("Admins can see the owner, pilot and PIN. Showing a PIN does not grant control."),76);
-                Label(16,150,410,T("Transfer only parked vessels to an online player. This replaces the PIN and clears trusted pilots."),76);
-                Label(16,231,410,T(hosting?"Admin + help grants admin access and the command reference only.":"Log out when finished. Admin access expires after 15 minutes of inactivity."),72);
+                Label(16,147,410,T("Transfer only parked vessels to an online player. This replaces the PIN and clears trusted pilots."),75);
+                Label(16,231,410,T(hosting?"Share only the admin password. Keep the host password private.":"Log out when finished. Admin access expires after 15 minutes of inactivity."),72);
                 if(Button(16,335,193,T("Back"))){if(hosting)Staff();else Refresh();}
-                if(Button(225,335,205,T(hosting?"Close":"Log out"))){if(hosting)CloseManagement();else Request("logout","");}
+                if(Button(225,335,205,T("Log out"))){Request("logout","");}
                 return;
             }
             Label(16,32,412,T("Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),55);
             Label(16,91,412,"!lock 0123     "+T("Set PIN"));
             Label(16,120,412,"!unlock 0123     "+T("Unlock"));
-            Label(16,149,412,"!resume     "+T("Resume control"));
-            Label(16,178,412,"!status     "+T("Status")+"     •     !pinhelp     "+T("Help"));
-            Label(16,209,412,T("Permissions")+"     •     !vessels     •     !pilots ID");
-            Label(16,238,412,"!allow ID PLAYER     •     !revoke ID PLAYER");
-            Label(16,266,412,"!resetpin ID confirm     •     !makepublic ID confirm");
+            Label(16,149,412,"!unlock     "+T("Resume control"));
+            Label(16,178,412,"!status     "+T("Status"));
+            Label(16,209,412,"!vessels     "+T("Permissions"));
+            Label(16,238,412,"!help     "+T("Help")+"     •     !help unlock");
+            Label(16,266,412,"!language     "+T("Language"));
             Label(16,294,412,T("Never send digits alone.")+" "+T("Save privately. Share only the PIN."),48);
             if(Button(16,348,193,T("Close")))CloseManagement();
             if(Button(225,348,205,T("Permissions")))OpenManagement(false);
@@ -327,17 +372,37 @@ namespace Retooled.Security
             if(hosting && DrawHost())return;
             if(mode=="challenge")
             {
-                Label(16,36,412,T("Admin password"));
+                Label(16,36,280,T(hosting?"Host password":"Admin password"));
                 password=GUI.PasswordField(new Rect(16,70,412,30),password,'*',128);
-                if(Button(16,118,200,T("Cancel")))CloseManagement();
-                if(Button(225,118,203,T("Log in")) || (Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Return))Login();
+                if(notice!="")Label(16,102,410,T(notice),28);
+                int loginY=notice!=""?140:118;
+                if(Button(16,loginY,200,T("Cancel"))){if(hosting)OpenManagement(true);else CloseManagement();return;}
+                if(Button(225,loginY,203,T("Log in")) || (Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Return))Login();
                 return;
             }
-            if(mode=="error" || mode=="pin")
+            if(mode=="pin")
             {
-                Label(16,40,410,mode=="pin"?T("New PIN")+"   "+pin+"\n"+T("Save privately. Share only the PIN."):T(notice),68);
+                Label(16,36,410,T("New PIN")+"   •   "+title);
+                Label(16,76,155,showNew?pin:"****");
+                if(Button(180,76,250,T(showNew?"Hide PIN":"Show PIN")))showNew=!showNew;
+                Label(16,108,410,T("Save privately. Share only the PIN."),42);
+                Label(16,149,410,T("New PIN")+"   •   "+Mathf.CeilToInt(expiry-Time.realtimeSinceStartup)+" s");
+                if(Button(16,190,200,T("Close")))CloseManagement();
+                else if(Button(225,190,203,T("Continue")))Refresh();
+                return;
+            }
+            if(mode=="error")
+            {
+                string reason=notice=="Admin disabled"?"Shared login is off. Ask the host for access.":
+                    notice=="Retry"?"Refresh and try again.":notice;
+                if(reason=="Host setup")
+                {
+                    Label(16,38,410,T("Set password")+"   •   "+T("Server console"));
+                    Label(16,75,410,"/vs password");
+                }
+                else Label(16,40,410,T(reason),72);
                 if(Button(16,134,200,T("Close")))CloseManagement();
-                else if(Button(225,134,203,T(mode=="pin"?"Continue":"Retry"))){if(hosting)OpenHost();else OpenManagement(admin);}
+                else if(Button(225,134,203,T("Retry"))){if(hosting && notice!="Login failed")OpenHost();else OpenManagement(admin);}
                 return;
             }
             bool detail=mode=="detail";
@@ -353,14 +418,15 @@ namespace Retooled.Security
             {
                 Label(16,74,410,T(Prompt())+(who==""?"":"  "+who),58);
                 if(confirm=="clear" && hosting && occupied)Label(16,138,410,T("In use")+"   •   "+T("Pilot")+"   "+pilot);
-                if(confirm=="recover")Label(16,138,410,T("Reset PIN")+" • "+T("Revoke")+" "+T("Trusted pilots"));
+                if(confirm=="recover")Label(16,133,410,T("Reset PIN")+" • "+T("Revoke")+" "+T("Trusted pilots"),38);
+                if(confirm=="revoke")Label(16,128,410,T("The current pilot keeps control until they leave."),45);
                 if(Button(16,182,200,T("Cancel")))confirm="";
                 if(Button(225,182,203,T("Confirm"),true))Request(confirm,choice);
                 return;
             }
             if(detail)
             {
-                Label(16,62,410,"ID  "+target.ToUpperInvariant());
+                Label(16,62,410,"ID   "+target.ToUpperInvariant());
                 Label(16,88,255,T("Owner")+"   "+(isPublic?"—":owner==""?T("Unavailable"):owner));
                 Label(16,114,255,T("Pilot")+"   "+(pilot==""?"—":pilot));
                 if(isPublic)
@@ -378,11 +444,11 @@ namespace Retooled.Security
                     }
                     Label(283,118,140,pin==""?"••••":pin);
                 }
-                Label(16,147,410,T("Trusted pilots")+"  •  "+T(occupied?"In use":"Locked")+
+                Label(16,147,410,T("Pilot access")+"  •  "+T(occupied?"In use":"Locked")+
                     (parent.Length==32?"  •  "+T("Parent")+" "+parent.Substring(0,8).ToUpperInvariant():""));
             }
             int y=detail?181:68;
-            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":"No vessel confirmed."));
+            if(rows.Length==0)Label(16,y,412,T(detail?"No pilots":admin?"No vessel confirmed.":"Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),68);
             foreach(string row in rows)
             {
                 string[] f=row.Split(',');
@@ -402,7 +468,7 @@ namespace Retooled.Security
                 else
                 {
                     bool trusted=f[1]=="1";
-                    Label(16,y,admin?161:265,name);
+                    Label(16,y,admin?161:265,(trusted?"✓  ":"")+name);
                     int x=admin?180:284;
                     if(Button(x,y,admin?103:147,T(trusted?"Revoke":"Allow")))
                     {
@@ -414,7 +480,8 @@ namespace Retooled.Security
                 }
                 y+=34;
             }
-            y=detail?357:245;
+            y=Footer;
+            if(!detail && admin && authenticated && !hosting && Button(14,y,114,T("Host"))){OpenHost();return;}
             if(detail && Button(14,y,114,T("Back"))){target=title="";Refresh();return;}
             if(Button(134,y,113,T("Refresh"))){Refresh();return;}
             if(page>0 && Button(260,y,46,"‹")){page--;if(!detail)fleetPage=page;Refresh();return;}
@@ -422,10 +489,12 @@ namespace Retooled.Security
             if(more && Button(381,y,50,"›")){page++;if(!detail)fleetPage=page;Refresh();return;}
             if(detail && (!occupied || hosting))
             {
-                if(!admin && Button(14,395,201,T("Reset PIN")))Ask("reset");
-                if(Button(222,395,209,T("Make public"),true))Ask("clear");
+                if(!admin && Button(14,y+38,201,T("Reset PIN")))Ask("reset");
+                if(Button(222,y+38,209,T("Make public"),true))Ask("clear");
             }
-            Label(16,(int)bounds.height-39,414,T(notice));
+            string hint=notice!=""?T(notice):detail?"✓  "+T("Trusted pilot")+"    •    "+T("Resume control"):
+                admin?T("Protected vessels and active public vessels"):T("My vessels")+"  •  "+T("Protected");
+            Label(16,(int)bounds.height-48,414,hint,39);
         }
     }
 }

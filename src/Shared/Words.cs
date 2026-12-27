@@ -10,7 +10,7 @@ internal static class Words
     internal static readonly string[] Codes,Names;
     static Words()
     {
-        using var reader=new StreamReader(typeof(Words).Assembly.GetManifestResourceStream("RVS.Languages"));
+        using var reader=new StreamReader(typeof(Words).Assembly.GetManifestResourceStream("VesselSecurity.Languages"));
         Codes=reader.ReadLine().Split('|');
         Names=reader.ReadLine().Split('|');
         for(int i=0;i<Codes.Length;i++){names[Codes[i]]=i;names[Names[i]]=i;}

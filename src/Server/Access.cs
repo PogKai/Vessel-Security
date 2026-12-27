@@ -6,7 +6,7 @@ using System.Text;
 using Server.Client;
 using Server.System;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     static string CommandName(string name)=>name switch
     {
@@ -27,8 +27,8 @@ public sealed partial class RoverSecurity
     static string Short(Guid id)=>id.ToString("N")[..8].ToUpperInvariant();
     void LockedHint(ClientStructure c,Guid id)
     {
-        if(OwnerProof(c,id)!=null){Reply(c,"Vessel",Short(id),"Locked","• !resume","Resume control");return;}
-        if(Trusted(c,id)){Reply(c,"Vessel",Short(id),"Trusted pilot","• !resume","Resume control");return;}
+        if(OwnerProof(c,id)!=null){Reply(c,"Vessel",Short(id),"Locked","• !unlock","Resume control");return;}
+        if(Trusted(c,id)){Reply(c,"Vessel",Short(id),"Trusted pilot","• !unlock","Resume control");return;}
         if(parked[id].NeedsReset())Reply(c,"Vessel",Short(id),"Older lock. Ask the owner to reset the PIN or the host to clear it.","!resume KEY");
         else Reply(c,"Vessel",Short(id),"Locked","• !unlock PIN •","Enter the four-digit PIN","•","Never send digits alone.","• !language");
     }
@@ -42,7 +42,7 @@ public sealed partial class RoverSecurity
             Reply(c,"Language","• !language CODE •",string.Join(" ",Words.Codes),"auto");
             return;
         }
-        Reply(c,"Language",Words.Codes[view.Language],"• !pinhelp");
+        Reply(c,"Language",Words.Codes[view.Language],"• !help");
     }
     void ChatResult(ClientStructure c,string message)
     {
@@ -53,7 +53,7 @@ public sealed partial class RoverSecurity
             case "Ask the owner to reset the PIN or the host to clear protection.":Reply(c,"Older lock. Ask the owner to reset the PIN or the host to clear it.");break;
             case "Protection removed.":Reply(c,"Protection removed. Anyone can fly this vessel.");break;
             case "No lock on this vessel.":Reply(c,"Public");break;
-            case "Resume control first.":Reply(c,"Take control first.","!resume");break;
+            case "Resume control first.":Reply(c,"Take control first.","!unlock");break;
             default:Reply(c,message);break;
         }
     }
@@ -131,7 +131,7 @@ public sealed partial class RoverSecurity
                 Save(id,CreateEntry(id,proof,pin));
                 Remember(id,pin);
                 drivers[id]=c;
-                Console.WriteLine("RVS armed "+id);
+                Console.WriteLine("Vessel Security armed "+id);
                 return ("Save this PIN. Locks on exit.",pin);
         }
         if(!mine)return (DenyOwner,"");
@@ -160,18 +160,28 @@ public sealed partial class RoverSecurity
 
     void Chat(ClientStructure c,string[] args)
     {
-        if(args.Length==3 && args[0] is ("!makepublic" or "!resetpin") &&
-           args[1].Length is >=8 and <=32 && args[1].All(Uri.IsHexDigit))
+        if(args.Length is 2 or 3 && args[0] is ("!makepublic" or "!resetpin"))
         {
-            if(!args[2].Equals("confirm",StringComparison.OrdinalIgnoreCase))
-                Reply(c,"Invalid confirmation.","Usage",args[0],"ID confirm");
-            else PermissionChat(c,args);
-            return;
+            bool hasId=args[1].Length is >=8 and <=32 && args[1].All(Uri.IsHexDigit);
+            bool confirmed=args.Length==3 && args[2].Equals("confirm",StringComparison.OrdinalIgnoreCase);
+            if(hasId || confirmed)
+            {
+                if(!hasId)Reply(c,"Vessel ID missing, ambiguous or different.","Usage",args[0],"ID confirm");
+                else if(!confirmed)Reply(c,args.Length==2?"Missing argument.":"Invalid confirmation.","Usage",args[0],"ID confirm");
+                else PermissionChat(c,args);
+                return;
+            }
         }
         if(args.Length==1 && args[0] is ("!allow" or "!revoke" or "!pilots"))
         {
             PermissionChat(c,new[]{"!vessels"});
             return;
+        }
+        if(args[0]=="!unlock" && args.Length==1)
+        {
+            var selected=Watching(c,out _);
+            if(selected!=Guid.Empty && (OwnerProof(c,selected)!=null || Trusted(c,selected)))
+                args[0]="!resume";
         }
         if(!ValidateChat(c,args))return;
         string cmd=args[0];
@@ -179,8 +189,8 @@ public sealed partial class RoverSecurity
         if(cmd is "!vessels" or "!pilots" or "!allow" or "!revoke"){PermissionChat(c,args);return;}
         if(cmd=="!pinhelp")
         {
-            Reply(c,"!pinhelp COMMAND • !status","Status","• !lock [PIN]","Set PIN","• !unlock PIN","Unlock","• !resume","Resume control",
-                "• !showpin","Show PIN","• !changepin PIN","Change PIN","• !resetpin","Generate random PIN","• !makepublic confirm","Make public","• !language","Language","• !vessels","Permissions");
+            Reply(c,"!status","Status","• !lock [PIN]","Set PIN","• !unlock PIN","Guest access",
+                "• !unlock","Resume control","• !vessels","Permissions","• !help COMMAND");
             return;
         }
         var held=LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Take(2).ToArray();
@@ -194,9 +204,9 @@ public sealed partial class RoverSecurity
         if(cmd=="!status")
         {
             if(!control && proof==null)LockedHint(c,id);
-            else if(!control)Reply(c,"Vessel",Short(id),"Locked","• !resume","Resume control");
+            else if(!control)Reply(c,"Vessel",Short(id),"Locked","• !unlock","Resume control");
             else if(!locked)Reply(c,"Vessel",Short(id),"Public","• !lock","Generate random PIN","• !lock PIN","Set PIN");
-            else if(proof!=null)Reply(c,"Vessel",Short(id),"Protected","•","Owner controls","• !showpin • !changepin PIN • !resetpin • !makepublic confirm");
+            else if(proof!=null)Reply(c,"Vessel",Short(id),"Protected","•","Owner controls","• !showpin • !resetpin [PIN] • !makepublic confirm");
             else if(parked[id].Owner==null)Reply(c,"Vessel",Short(id),"Shared PIN","•","Contact the host.");
             else Reply(c,"Vessel",Short(id),"Guest access","•","Access granted until you leave this vessel.");
             return;
@@ -230,7 +240,7 @@ public sealed partial class RoverSecurity
             else ChatResult(c,resultText);
             return;
         }
-        if(!control){Reply(c,"Take control first.","!resume");return;}
+        if(!control){Reply(c,"Take control first.","!unlock");return;}
         if(cmd=="!lock")
         {
             if(locked){Reply(c,"Already protected.","!status");return;}
@@ -244,7 +254,7 @@ public sealed partial class RoverSecurity
         if(cmd=="!makepublic" && args.Length==1){Usage(c,cmd);return;}
         if(cmd=="!changepin")cmd="!resetpin";
         string action=cmd switch {"!makepublic"=>"remove","!resetpin"=>"rotate","!showpin"=>"reveal",_=>null};
-        if(action==null){Reply(c,"!pinhelp");return;}
+        if(action==null){Reply(c,"!help");return;}
         var result=Operate(c,id,action,action=="rotate" && args.Length==2?args[1]:"",proof);
         if(action=="rotate" && result.digits!="")View(c).Changed.Add(id);
         if(result.digits=="")ChatResult(c,result.message);
@@ -257,17 +267,17 @@ public sealed partial class RoverSecurity
         if(!parked.TryGetValue(id,out var old) || candidates.Length!=1 ||
            drivers.ContainsKey(id) || LockSystem.LockQuery.GetControlLockOwner(id)!=Guard(id))
         {
-            Console.WriteLine("RVS recovery requires a parked lock and one connected player with that exact name.");
+            Console.WriteLine("Vessel Security recovery requires a parked lock and one connected player with that exact name.");
             return false;
         }
         var recipient=candidates[0];
         var proof=IdentityProof(recipient,id);
-        if(proof==null){Console.WriteLine("RVS recovery requires a valid LMP identity and server key.");return false;}
+        if(proof==null){Console.WriteLine("Vessel Security recovery requires a valid LMP identity and server key.");return false;}
         string pin=Replacement(old);
         Save(id,CreateEntry(id,proof,pin));
         Remember(id,pin);
-        Reply(recipient,"Recovered",Short(id),"PIN",pin+".","Save privately. Share only the PIN.","!resume");
-        Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN recovered {id} for {name}");
+        Reply(recipient,"Recovered",Short(id),"PIN",pin+".","Save privately. Share only the PIN.","!unlock");
+        Console.WriteLine($"Vessel Security {DateTime.UtcNow:O} ADMIN recovered {id} for {name}");
         return true;
     }
 }

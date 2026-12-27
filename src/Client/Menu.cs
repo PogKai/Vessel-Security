@@ -1,5 +1,5 @@
 using System;
-using static Retooled.Security.ClientLanguage;
+using static VesselSecurity.ClientLanguage;
 using HarmonyLib;
 using LmpClient;
 using LmpClient.Base;
@@ -8,14 +8,22 @@ using LmpClient.Windows.Status;
 using LmpCommon.Enums;
 using UnityEngine;
 
-namespace Retooled.Security
+namespace VesselSecurity
 {
     internal sealed class LmpLook : StyleLibrary
     {
         internal static GUISkin Current => Skin!=null?Skin:HighLogic.Skin;
         internal static GUIStyle Good => BoldGreenLabelStyle??Current.label;
         internal static GUIStyle Error => BoldRedLabelStyle??Current.label;
-        internal static GUIStyle Danger => RedFontButtonStyle??Current.button;
+        internal static GUIStyle Danger
+        {
+            get
+            {
+                var style=new GUIStyle(Current.button){fontStyle=FontStyle.Bold};
+                style.normal.textColor=style.hover.textColor=style.active.textColor=Color.white;
+                return style;
+            }
+        }
         internal static GUIContent Security => new GUIContent("  "+T("Vessel Security"),LockIcon?.image,
             T("Set, change or enter a vessel PIN"));
         internal static bool Close(int width)
@@ -49,14 +57,14 @@ namespace Retooled.Security
             {
                 var hook=AccessTools.Method(typeof(StatusWindow),"DrawTopButtons");
                 if(hook==null)throw new MissingMethodException("LMP status menu");
-                new Harmony("Retooled.VesselSecurity.Menu").Patch(hook,
+                new Harmony("VesselSecurity.Menu").Patch(hook,
                     postfix:new HarmonyMethod(typeof(SecurityMenu),nameof(DrawEntry)));
                 Installed=true;
-                Debug.Log("[RVS] Vessel Security added to LMP.");
+                Debug.Log("[Vessel Security] Vessel Security added to LMP.");
             }
             catch(Exception e)
             {
-                Debug.LogWarning("[RVS] LMP menu unavailable. Using flight toolbar. "+e.Message);
+                Debug.LogWarning("[Vessel Security] LMP menu unavailable. Using flight toolbar. "+e.Message);
             }
         }
         void Update()
@@ -85,9 +93,10 @@ namespace Retooled.Security
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button(T("Permissions"),GUILayout.Height(26)))Instance.OpenManagement(false);
                 if(GUILayout.Button(T("Admin"),GUILayout.Height(26)))Instance.OpenManagement(true);
-                if(GUILayout.Button(new GUIContent("?",T("Help")),GUILayout.Width(27),GUILayout.Height(26)))Instance.PlayerHelp();
                 GUILayout.EndHorizontal();
-                if(GUILayout.Button(T("Host"),GUILayout.Height(26)))Instance.OpenHost();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(T("Help"),GUILayout.Height(26)))Instance.PlayerHelp();
+                GUILayout.EndHorizontal();
             }
             if(!inFlight && expanded)
             {

@@ -1,4 +1,4 @@
-# Vessel Security 0.12.2 · Acceptance map
+# Vessel Security 0.12.4 · Acceptance map
 
 ```mermaid
 mindmap
@@ -37,7 +37,7 @@ mindmap
         Reset or clear parked locks
         Keep pilot trust on PIN rotation and clear on ownership transfer
     Admin
-      Sign in by host appointment or optional password
+      Sign in with the shared admin password
       View protected vessels and piloted public craft
       Separate owner from pilot and reveal available PIN for 30 seconds
       Manage trusted pilots without interrupting control
@@ -76,16 +76,18 @@ mindmap
       Language and help
         Follow LMP in the overlay
         Use private language choices per connection
+        Keep quick help to four everyday commands
+        Offer additional actions through status and vessel selection
         Give private syntax help before checking flight status
         Never echo a supplied PIN or key in an error
     Host
-      Pair once with the server code and remember name and device
+      Show Host after admin login and require a second private password
       Set or disable shared login from the Host window
-      Give or revoke admin and reference access
+      Restrict terminal reference to the host
       Clear protection without taking over an occupied vessel
       Offer numbered terminal fallback with cancellation
-      Appoint or revoke a connected admin
-      Offer terminal help and optionally a read-only reference
+      End an active session or rotate the shared password
+      Require terminal setup to reopen disabled admin login
       Set or change the password at a hidden terminal prompt
       Cancel without ending current sessions
       Rotate or disable shared credentials

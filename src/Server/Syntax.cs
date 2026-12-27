@@ -2,12 +2,12 @@ using System;
 using System.Linq;
 using Server.Client;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     const string UnknownCommand="Unknown command. Please try again.";
     static (string usage,string purpose,int min,int max) Spec(string cmd)=>cmd switch
     {
-        "!vessels"=>("!vessels [PAGE]","Permissions",0,1),
+        "!vessels"=>("!vessels [PAGE]","Permissions",0,2),
         "!pilots"=>("!pilots ID [PAGE]","Trusted pilots",1,2),
         "!allow"=>("!allow ID PLAYER","Allow",1,64),
         "!revoke"=>("!revoke ID PLAYER","Revoke",1,64),
@@ -32,15 +32,30 @@ public sealed partial class RoverSecurity
             "!drive" or "!unlock"=>"Enter the four-digit PIN",
             "!lock" or "!changepin" or "!resetpin"=>"Choose a four-digit PIN",
             "!makepublic"=>"Remove protection? Anyone can take control after you leave.",
-            "!pinhelp"=>"!pinhelp unlock",
+            "!pinhelp"=>"!help unlock",
             _=>spec.purpose
         };
+        if(cmd=="!vessels")
+        {
+            Reply(c,reason??spec.purpose,"•","Usage",spec.usage,"• !vessels ID [PAGE]","Trusted pilots");
+            return;
+        }
+        if(cmd=="!unlock" && reason==null)
+        {
+            Reply(c,"Usage","!unlock PIN","Guest access","• !unlock","Owner","/","Trusted pilot","•","Never send digits alone.");
+            return;
+        }
         if(cmd is "!pilots" or "!allow" or "!revoke")
         {
             Reply(c,reason??spec.purpose,"• !vessels •","Usage",spec.usage);
             return;
         }
-        if(reason==null && cmd is ("!resetpin" or "!makepublic"))
+        if(reason==null && cmd=="!resetpin")
+        {
+            Reply(c,"Usage","!resetpin","Generate random PIN","• !resetpin PIN","Choose a four-digit PIN","• !resetpin ID confirm");
+            return;
+        }
+        if(reason==null && cmd=="!makepublic")
         {
             Reply(c,spec.purpose,"•","Usage",spec.usage,"• !vessels •",cmd,"ID confirm");
             return;

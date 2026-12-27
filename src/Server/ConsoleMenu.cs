@@ -3,26 +3,24 @@ using System.IO;
 using System.Linq;
 using Server.Client;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
-    record HostAction(string Command,string Description,string Arguments="")
-    {
-        public string Syntax=>Command+Arguments;
-    }
+    record HostAction(string Group,string Command,string Description);
 
     static readonly HostAction[] HostActions=
     {
-        new("list","List protected vessels and IDs."),
-        new("recover","Transfer a parked lock, reset its PIN and clear trusted pilots.", " ID Player Name"),
-        new("makepublic","Remove protection. A seated pilot keeps control.", " ID"),
-        new("admin list","List active vessel admins."),
-        new("admin grant","Give a connected player vessel admin access including PINs.", " Player Name"),
-        new("admin host","Grant admin access plus the terminal reference.", " Player Name"),
-        new("admin revoke","End one session. Change a known shared password too.", " Player Name"),
-        new("admin password","Set or change the shared password at a hidden prompt."),
-        new("admin disable","End all admin sessions and remove the saved password."),
-        new("admin reload","Import a pending admin.txt and end current sessions.")
+        new("password","host password","Set or change the private host password."),
+        new("password","admin password","Set or change the shared admin password."),
+        new("admins","admin list","List signed-in admins."),
+        new("admins","admin revoke","Sign out one admin. They can sign back in with the password."),
+        new("admins","admin disable","Disable admin login and sign everyone out, including hosts."),
+        new("vessels","list","List protected vessels and current pilots."),
+        new("vessels","recover","Transfer a parked lock, replace its PIN and remove trusted pilots."),
+        new("vessels","makepublic","Remove protection. The current pilot keeps control.")
     };
+
+    static readonly string[] Sections={"password","admins","vessels","help"};
+    static readonly string[] SectionLabels={"Passwords","Admin sessions","Vessels","Help"};
 
     bool ResolveVessel(string text,out Guid id)
     {
@@ -41,14 +39,14 @@ public sealed partial class RoverSecurity
         Save(id,null);
         drivers.Remove(id);
         ReleaseGuard(id);
-        Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN cleared protection for {id}");
+        Console.WriteLine($"Vessel Security {DateTime.UtcNow:O} ADMIN cleared protection for {id}");
         return true;
     }
 
     static int Choose(string label,string[] options,Func<string,string> read)
     {
-        if(options.Length==0){Console.WriteLine("RVS: no eligible choices for "+label+".");return -1;}
-        Console.WriteLine("RVS | "+label);
+        if(options.Length==0){Console.WriteLine("Vessel Security: no eligible choices for "+label+".");return -1;}
+        Console.WriteLine("Vessel Security | "+label);
         for(int i=0;i<options.Length;i++)Console.WriteLine($"  {i+1}. {options[i]}");
         while(true)
         {
@@ -65,7 +63,7 @@ public sealed partial class RoverSecurity
         try{return Guide(args,label=>ReadPrompt(label));}
         catch(Exception e) when(e is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            Console.WriteLine("RVS could not complete the action. Check the terminal and server storage.");
+            Console.WriteLine("Vessel Security could not complete the action. Check the terminal and server storage.");
             return false;
         }
     }
@@ -75,11 +73,19 @@ public sealed partial class RoverSecurity
         string action=args[0]=="admin"?"admin "+args[1]:args[0]=="clear"?"makepublic":args[0];
         if(action=="menu")
         {
-            int choice=Choose("Vessel Security",HostActions.Select(x=>x.Command+" - "+x.Description).ToArray(),read);
+            int choice=Choose("Main menu",SectionLabels,read);
             if(choice<0)return false;
-            action=HostActions[choice].Command;
+            action=Sections[choice];
         }
-        if(action is "list" or "admin list" or "admin password")return Admin(action);
+        if(action=="help"){HostHelp();return true;}
+        var choices=HostActions.Where(x=>x.Group==action).ToArray();
+        if(choices.Length>0)
+        {
+            int choice=Choose(SectionLabels[Array.IndexOf(Sections,action)],choices.Select(x=>x.Description).ToArray(),read);
+            if(choice<0)return false;
+            action=choices[choice].Command;
+        }
+        if(action is "list" or "admin list" or "admin password" or "host password")return Admin(action);
 
         Guid id=default;
         Entry record=null;
@@ -94,7 +100,7 @@ public sealed partial class RoverSecurity
                 if(!ready)return false;
                 Guid filter=default;
                 if(args.Length==2 && !ResolveVessel(args[1],out filter))
-                {Console.WriteLine("Missing or ambiguous vessel. Use /rvs list.");return false;}
+                {Console.WriteLine("Missing or ambiguous vessel. Use /vs vessels.");return false;}
                 ships=parked.Where(x=>(filter==default || filter==x.Key) && (action!="recover" || Parked(x.Key)))
                     .OrderBy(x=>NameOf(x.Key)).ThenBy(x=>x.Key)
                     .Select(x=>(x.Key,x.Value,$"{NameOf(x.Key)} {x.Key}  {(Parked(x.Key)?"parked":"in use")}")).ToArray();
@@ -105,7 +111,7 @@ public sealed partial class RoverSecurity
             record=ships[index].Record;
             summary+=" Vessel "+ships[index].Label;
         }
-        if(action is "recover" or "admin grant" or "admin host" or "admin revoke")
+        if(action is "recover" or "admin revoke")
         {
             (ClientStructure Client,string Name)[] people;
             lock(gate)
@@ -128,8 +134,8 @@ public sealed partial class RoverSecurity
             {Console.WriteLine("Selection changed. Start again.");return false;}
             if(action=="recover")return Recover(id,name);
             if(action=="makepublic")return ClearProtection(id);
-            if(player!=null)return SessionAdmin(new[]{"admin",action.Substring(6),name});
-            return ConfigureAdmin(action.Substring(6));
+            if(player!=null)return SessionAdmin(new[]{"admin","revoke",name});
+            return action=="admin disable" && DisableAdmin();
         }
     }
 }

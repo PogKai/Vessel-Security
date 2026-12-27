@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Server.Client;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     byte[] identityKey;
     void LoadIdentityKey()
@@ -16,7 +16,7 @@ public sealed partial class RoverSecurity
         {
             if(parked.Values.Any(e=>e.Identity))
             {
-                Console.WriteLine("RVS ERROR: restore Universe/RVS/identity.key. Automatic ownership disabled. Existing locks remain protected.");
+                Console.WriteLine("Vessel Security ERROR: restore Universe/RVS/identity.key. Automatic ownership disabled. Existing locks remain protected.");
                 return;
             }
             var key=RandomNumberGenerator.GetBytes(32);
@@ -25,7 +25,7 @@ public sealed partial class RoverSecurity
         }
         var bytes=File.ReadAllBytes(file);
         if(bytes.Length==32)identityKey=bytes;
-        else Console.WriteLine("RVS ERROR: invalid identity.key. Restore it before using automatic ownership.");
+        else Console.WriteLine("Vessel Security ERROR: invalid identity.key. Restore it before using automatic ownership.");
     }
 
     Proof IdentityProof(ClientStructure c,Guid id)

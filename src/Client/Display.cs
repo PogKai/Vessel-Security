@@ -1,8 +1,8 @@
 using KSP.Localization;
-using static Retooled.Security.ClientLanguage;
+using static VesselSecurity.ClientLanguage;
 using UnityEngine;
 
-namespace Retooled.Security
+namespace VesselSecurity
 {
     public sealed partial class Panel
     {
@@ -46,7 +46,10 @@ namespace Retooled.Security
             GUI.enabled=was && enabled && (!Busy || action=="close");
             string caption=T(text);
             var style=danger?LmpLook.Danger:action.Length==1?number:GUI.skin.button;
+            var tint=GUI.backgroundColor;
+            if(danger)GUI.backgroundColor=new Color(1f,0.48f,0.48f,1f);
             bool click=GUI.Button(new Rect(x,y,w,h),caption,Fit(style,caption,w,h));
+            GUI.backgroundColor=tint;
             GUI.enabled=was;
             if(click){keyboard=true;Act(action);}
         }
@@ -94,6 +97,10 @@ namespace Retooled.Security
         }
         void DrawWindow(int _)
         {
+            var tint=GUI.color;
+            GUI.color=new Color(0.15f,0.15f,0.18f,0.98f);
+            GUI.DrawTexture(new Rect(3,28,W-6,Height-31),Texture2D.whiteTexture);
+            GUI.color=tint;
             if(LmpLook.Close(W)){Close();return;}
             GUI.Box(new Rect(Pad,32,Span,55),GUIContent.none);
             string name=vessel.vesselName??T("Unnamed vessel");
@@ -126,7 +133,7 @@ namespace Retooled.Security
         }
         static string FeedbackLabel(string text)=>text switch
         {
-            "No response from RVS." or "Could not reach RVS."=>"Offline",
+            "No response from Vessel Security." or "Could not reach Vessel Security."=>"Offline",
             "Check the local owner key."=>"Unable to read the local owner key.",
             "No lock on this vessel."=>"Public",
             "Ask the owner to reset the PIN or the host to clear protection."=>"Older lock. Ask the owner to reset the PIN or the host to clear it.",
@@ -161,7 +168,7 @@ namespace Retooled.Security
             {
                 GUI.Box(new Rect(Pad,96,126,30),revealing?issued:"****",mask);
                 Key(143,96,145,30,revealing?"Hide PIN":"Show PIN","show");
-                Note(string.Format(T("Save your PIN. Hidden in {0}s."),RevealSeconds),false,127,24);
+                Note(string.Format(T("PIN display expires in {0}s."),RevealSeconds),false,127,24);
             }
             else
             {
@@ -185,13 +192,13 @@ namespace Retooled.Security
         {
             switch(state)
             {
-                case "trusted":Note("Trusted pilot");Line(148,"Resume control","owner");break;
+                case "trusted":Note("Resume without the PIN. Only the owner can change it.");Line(148,"Resume control","owner");break;
                 case "mine":Note("You own this vessel. Resume without a PIN.");Line(148,"Resume control","owner");break;
                 case "watch":Note("Another pilot has control. Wait for them to leave.");Line(148,"Spectate","close");break;
                 case "sync":Note("No active pilot. Wait for LMP to sync before requesting control.");Line(148,"Request control","control");break;
                 case "guest":Note("Access granted until you leave this vessel.");Line(148,"Continue","close");break;
                 case "reset":Note("Older lock. Ask the owner to reset the PIN or the host to clear it.");Line(148,"Spectate","close");break;
-                case "offline":Note(localError?"Unable to read the local owner key.":"Check your connection and the server's RVS plugin.");Line(148,"Retry","status");break;
+                case "offline":Note(localError?"Unable to read the local owner key.":"Check your connection and the server's Vessel Security plugin.");Line(148,"Retry","status");break;
                 default:Note("Checking...");Line(148,"Close","close");break;
             }
         }

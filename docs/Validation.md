@@ -1,6 +1,24 @@
+# Vessel Security 0.13.0
+
+All 42 server regression groups and 96 chat requests passed. An isolated LMP 0.29.2 server loaded the renamed plugin. Both password prompts, cancellation and restart were tested in the terminal. The optional panel compiled and its command reference was checked at the message level. This release has not been run in a fresh two-client flight. The terminal opened the numbered menu, accepted both hidden password prompts and left a legacy admin.txt untouched. Guided tests covered invalid selections, cancellation, stale vessel and player selections, occupied-vessel refusal, parked ownership recovery and removal of protection. Earlier test notes below describe the release tested at that time.
+
+# Validation for 0.12.4
+
+The server tests exercised 96 chat-only requests through three independent LMP player queues. They checked PIN-free resumption for verified owners and trusted pilots, PIN enforcement for other players, vessel selection, private replies and existing aliases. The earlier recorded flights used 0.12.3. The updated help panel was compiled but has not been recaptured in KSP.
+
+# Validation for 0.12.3
+
+The local regression suite passed 42 groups against LMP 0.29.2. Tests covered separate admin and host sessions, 1,050 interleaved management requests, expiry, reconnection, targeted sign-out, password changes, restart and disabled access. An isolated LMP terminal accepted the host password through the numbered menu and the admin password through its direct hidden prompt. The previous pairing and appointment checks below refer to older builds.
+
+A follow-up server test sent 90 chat-only requests through LMP message objects for three simulated players and checked all three outgoing queues. It covered all 15 command help entries, two player names differing only by repeated spaces, trust, revocation, PIN and ID-based access, and parked-vessel confirmation errors. Four ordinary chat messages passed through unchanged. This parser revision was tested at the server boundary after the recorded flights.
+
+Two isolated secondary KSP clients ran scripted actions against a local LMP 0.29.2 server. In the final run the Space Center menu and initial sign-in hid Host. Two admins signed in, and the shared password failed at the nested host prompt. A parked transfer changed ownership. Ending that admin session returned the pilot to sign-in without interrupting flight. The master override made the active vessel public without ejecting the pilot. Both password changes, rejection of the old shared password, disable and terminal recovery were verified. The clients were restored and their original settings and DLL hashes checked.
+
+The walkthrough combines cropped in-game recordings from separate test flights with captions and reformatted terminal and chat transcripts. The local harness drove menu actions directly. This does not check every physical mouse click, font, screen size or third-party plugin.
+
 # Validation for 0.12.2
 
-Two secondary Retooled clients with the GUI connected to one isolated LMP server. Scripted actions exercised the panel handlers. Screenshots verified the initial layout. The host paired at the Space Center. The second client could not reuse the code. Grant, reference access, revoke, mismatched passwords, password creation, shared login and disabling access were exercised. The host saw the active vessel's owner and matching PIN, then removed protection while the other client retained control. No public chat messages appeared in the server log.
+Two secondary KSP clients with the GUI connected to one isolated LMP server. Scripted actions exercised the panel handlers. Screenshots verified the initial layout. The host paired at the Space Center. The second client could not reuse the code. Grant, reference access, revoke, mismatched passwords, password creation, shared login and disabling access were exercised. The host saw the active vessel's owner and matching PIN, then removed protection while the other client retained control. No public chat messages appeared in the server log.
 
 The interactive terminal accepted menu selection, invalid input, cancellation and empty lists. Separate isolated checks covered host persistence, rejection of a different device, stale player and vessel selections, guided recovery, administrator role boundaries and the direct override requirement for full GUIDs. Both secondary clients were restored. The final panel background and command separators were adjusted after visual inspection and were not recaptured in game.
 
@@ -12,7 +30,7 @@ An isolated LMP 0.29.2 server accepted initial setup and password changes using 
 
 ## Mixed-client flight on LMP 0.29.2
 
-Two secondary Retooled clients connected to an isolated server on one computer. One used the panel and one used standard LMP chat. A local helper invoked game actions and menu handlers. The checks covered the following behaviors.
+Two secondary KSP clients connected to an isolated server on one computer. One used the panel and one used standard LMP chat. A local helper invoked game actions and menu handlers. The checks covered the following behaviors.
 
 | Scenario | Result |
 | --- | --- |
@@ -28,7 +46,7 @@ The final build removes a redundant save notice on login and uses a localized ve
 
 ## Earlier live runs on 0.11.1
 
-The two secondary Retooled installations used different LMP names on one machine. The owner had the optional panel. The guest used LMP chat. A local helper triggered KSP actions and recorded vessel, input and crew state. It is excluded from both packages.
+The two secondary KSP installations used different LMP names on one machine. The owner had the optional panel. The guest used LMP chat. A local helper triggered KSP actions and recorded vessel, input and crew state. It is excluded from both packages.
 
 | Scenario | Result |
 | --- | --- |
@@ -55,6 +73,6 @@ All 40 groups passed against isolated LMP queues and temporary universes.
 
 ## Limits
 
-The forced coupling used a detached booster at the launch pad. LMP removed the detached booster during its ordinary debris cleanup. Subsequent local physics damaged the test craft. A normal orbital docking, internet latency, independent devices and large live servers remain untested. The overlay can restore lost focus and repair a stale crew list. Standard LMP players may need to reselect or reload a vessel. The Retooled logs included a third-party first-person EVA exception and LMP module-count warnings. These remain outside RVS.
+The forced coupling used a detached booster at the launch pad. LMP removed the detached booster during its ordinary debris cleanup. Subsequent local physics damaged the test craft. A normal orbital docking, internet latency, independent devices and large live servers remain untested. The overlay can restore lost focus and repair a stale crew list. Standard LMP players may need to reselect or reload a vessel. The game logs included a third-party first-person EVA exception and LMP module-count warnings. These remain outside Vessel Security.
 
 LMP reports player identity without independent verification. Four-digit PINs have no retry cooldown. Use this with a trusted group.

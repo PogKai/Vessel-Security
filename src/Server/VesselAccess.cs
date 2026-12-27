@@ -9,7 +9,7 @@ using Server.Context;
 using Server.Server;
 using Server.System;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     readonly Dictionary<Guid,(ClientStructure Pilot,DateTime Until)> spawn=new();
 
@@ -31,7 +31,7 @@ public sealed partial class RoverSecurity
         proto.VesselId=id;
         proto.GameTime=0;
         proto.ForceReload=true;
-        proto.Reason="RVS docking rejected";
+        proto.Reason="Vessel Security docking rejected";
         proto.Data=Encoding.UTF8.GetBytes(saved);
         proto.NumBytes=proto.Data.Length;
         MessageQueuer.SendToClient<VesselSrvMsg>(c,proto);

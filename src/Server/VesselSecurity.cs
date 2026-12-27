@@ -19,9 +19,9 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.12.2.0")]
+[assembly:System.Reflection.AssemblyVersion("0.13.0.0")]
 
-public sealed partial class RoverSecurity : LmpPlugin
+public sealed partial class VesselSecurityPlugin : LmpPlugin
 {
     public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false,Guid? Source=null,byte[] Screen=null,Dictionary<string,byte[]> Pilots=null,byte[] Details=null)
     {
@@ -59,61 +59,74 @@ public sealed partial class RoverSecurity : LmpPlugin
             }
             catch(Exception e)
             {
-                Console.WriteLine("RVS ERROR: storage unavailable. Control blocked. Restore the universe backup. "+e.GetType().Name);
+                Console.WriteLine("Vessel Security ERROR: storage unavailable. Control blocked. Restore the universe backup. "+e.GetType().Name);
                 return;
             }
-            LoadAdmin(true);
+            LoadAdmin();
             LoadHost();
             ready=true;
-            var command=new CommandDefinition("rvs",Admin,"Vessel Security host commands. Type /rvs help.");
-            CommandHandler.Commands.AddOrUpdate("rvs",command,(_,old)=>old.Func.Target is RoverSecurity ? command : old);
-            Console.WriteLine($"RVS ready, {parked.Count} locks. Type /rvs help in this console.");
+            foreach(var name in new[]{"vs","rvs"})
+            {
+                var command=new CommandDefinition(name,Admin,"Vessel Security. Type /vs for the menu.");
+                var registered=CommandHandler.Commands.AddOrUpdate(name,command,(_,old)=>old.Func.Target is VesselSecurityPlugin ? command : old);
+                if(registered!=command)Console.WriteLine($"Vessel Security could not register /{name}. That command is already in use.");
+            }
+            Console.WriteLine($"Vessel Security ready, {parked.Count} locks. Type /vs for the menu.");
         }
     }
 
     bool Admin(string input)
     {
         var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        if(args.Length>0)args[0]=args[0].ToLowerInvariant();
-        if(args.Length>=2 && args[0]=="admin")args[1]=args[1].ToLowerInvariant();
-        if(args.Length>=2 && args[0]=="admin" && args[1]=="password")
+        if(args.Length==0)args=new[]{"menu"};
+        args[0]=args[0].ToLowerInvariant();
+        if(args[0]=="password" && args.Length>1)
         {
-            if(args.Length==2)return PromptAdminPassword();
-            Console.WriteLine("Use /rvs admin password alone. LMP logs command arguments. Wait for the hidden prompt.");
+            Console.WriteLine("Run /vs password alone. Wait for the hidden prompt.");
             return false;
         }
-        if(args.Length==1 && args[0] is ("menu" or "recover" or "makepublic" or "clear") ||
+        if(args.Length>=2 && args[0] is ("admin" or "host"))args[1]=args[1].ToLowerInvariant();
+        if(args.Length>=2 && args[0] is ("admin" or "host") && args[1]=="password")
+        {
+            if(args.Length==2)return PromptAdminPassword(args[0]=="host");
+            Console.WriteLine("Use /vs password alone. LMP logs command arguments. Wait for the hidden prompt.");
+            return false;
+        }
+        if(args.Length==1 && args[0] is ("menu" or "password" or "admins" or "vessels" or "recover" or "makepublic" or "clear") ||
            args.Length==2 && (args[0]=="recover" && !HelpToken(args[1]) ||
-           args[0]=="admin" && args[1] is ("grant" or "host" or "revoke")))
+           args[0]=="admin" && args[1]=="revoke"))
             return GuidedCommand(args);
         lock(gate)
         {
             if(!ready) return false;
-            if(args.Length==0 || HelpToken(args[0]) || args.Length==2 && HelpToken(args[1]))
+            if(HelpToken(args[0]) || args.Length==2 && HelpToken(args[1]))
             {
                 HostHelp();
                 return true;
             }
-            if(args.Length==1 && args[0]=="pair"){IssuePairCode();return true;}
             if(args[0]=="admin")
             {
-                if(args.Length==2 && args[1] is "reload" or "disable")return ConfigureAdmin(args[1]);
+                if(args.Length==2 && args[1]=="disable")return DisableAdmin();
                 if(args.Length>1)return SessionAdmin(args);
                 HostHelp();
                 return true;
             }
             if(args.Length==1 && args[0]=="list")
             {
-                Console.WriteLine("RVS protected vessels: "+parked.Count);
+                Console.WriteLine("Vessel Security | Protected vessels: "+parked.Count);
                 foreach(var pair in parked)
-                    Console.WriteLine($"{pair.Key}  {NameOf(pair.Key)}  {(pair.Value.Identity ? "LMP identity" : pair.Value.Owner==null ? "PIN" : "legacy key")}  {(pair.Value.NeedsReset()?"reset required":"")}  {LockSystem.LockQuery.GetControlLockOwner(pair.Key)}");
+                {
+                    string pilot=Pilot(pair.Key);
+                    string state=Parked(pair.Key)?"parked":pilot==""?"waiting for sync":"pilot "+pilot;
+                    Console.WriteLine($"{pair.Key}  {NameOf(pair.Key)}  {state}  {(pair.Value.NeedsReset()?"reset required":"")}");
+                }
                 return true;
             }
             if(args.Length>=3 && args[0]=="recover" && Guid.TryParse(args[1],out var recoverId))
                 return Recover(recoverId,string.Join(" ",args.Skip(2)));
             if(args.Length!=2 || args[0] is not ("clear" or "makepublic") || !Guid.TryParse(args[1],out var id) || !parked.ContainsKey(id))
             {
-                Console.WriteLine("Use /rvs menu to choose a vessel or /rvs list for the full GUID.");
+                Console.WriteLine("Use /vs to choose an action or /vs help for instructions.");
                 return false;
             }
             return ClearProtection(id);
@@ -141,7 +154,7 @@ public sealed partial class RoverSecurity : LmpPlugin
     {
         var data=ServerContext.ServerMessageFactory.CreateNewMessageData<ChatMsgData>();
         data.From="Server";
-        data.Text="[RVS] "+string.Join(" ",parts.Select(key=>Local(c,key)));
+        data.Text="[Vessel Security] "+string.Join(" ",parts.Select(key=>Local(c,key)));
         data.Relay=false;
         MessageQueuer.SendToClient<ChatSrvMsg>(c,data);
     }
@@ -154,7 +167,7 @@ public sealed partial class RoverSecurity : LmpPlugin
         drivers.Remove(id);
         if(owner==Guard(id)) return;
         LockSystemSender.SendLockAcquireMessage(null,new LockDefinition(LockType.Control,Guard(id),id),true);
-        Console.WriteLine("RVS reserved "+id);
+        Console.WriteLine("Vessel Security reserved "+id);
     }
 
     public override void OnUpdate()
@@ -164,10 +177,20 @@ public sealed partial class RoverSecurity : LmpPlugin
             if(!ready || DateTime.UtcNow<next) return;
             next=DateTime.UtcNow.AddMilliseconds(250);
             try{Sweep(DateTime.UtcNow);}
-            catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.WriteLine("RVS cleanup delayed. Check storage.");}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.WriteLine("Vessel Security cleanup delayed. Check storage.");}
             foreach(var id in parked.Keys) Reserve(id);
             CompleteBoardings();
-            foreach(var pair in viewers) NotifyViewer(pair.Key,pair.Value);
+            foreach(var (client,view) in viewers)
+            {
+                if(view.AdminUntil!=default && view.AdminUntil<=DateTime.UtcNow)SignOut(client,view);
+                else if(view.HostUntil!=default && view.HostUntil<=DateTime.UtcNow)
+                {
+                    view.HostUntil=default;
+                    view.Staff=null;
+                    SendManagement(client,"session|host");
+                }
+                NotifyViewer(client,view);
+            }
         }
     }
 
@@ -189,8 +212,8 @@ public sealed partial class RoverSecurity : LmpPlugin
         public int AutoLanguage;
         public int? SelectedLanguage;
         public int Language=>SelectedLanguage??AutoLanguage;
-        public bool ConsoleHelp;
-        public DateTime AdminUntil,ChallengeUntil;
+        public bool HostChallenge;
+        public DateTime HostUntil,AdminUntil,ChallengeUntil;
         public byte[] Challenge;
         public Entry Selected;
         public Guid SelectedId;
@@ -221,7 +244,7 @@ public sealed partial class RoverSecurity : LmpPlugin
             View(c);
             try{RememberOwner(c);}
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException)
-            {Console.WriteLine("RVS: owner details update deferred.");}
+            {Console.WriteLine("Vessel Security: owner details update deferred.");}
         }
     }
 
@@ -281,7 +304,7 @@ public sealed partial class RoverSecurity : LmpPlugin
         LockSystemSender.SendLockAcquireMessage(c,new LockDefinition(LockType.Control,c.PlayerName,id),true);
         drivers[id]=c;
         ConfirmBoarding(c,id,entry);
-        Console.WriteLine("RVS granted "+id);
+        Console.WriteLine("Vessel Security granted "+id);
         return "Access granted until exit.";
     }
 
@@ -350,20 +373,21 @@ public sealed partial class RoverSecurity : LmpPlugin
                 {
                     if(packet.ModName!=VesselPin.Channel)
                     {
-                        if(!packet.Relay && warned.Add(c))Reply(c,"Update the RVS panel.","LMP >","Vessel Security");
+                        if(!packet.Relay && warned.Add(c))Reply(c,"Update the Vessel Security panel.","LMP >","Vessel Security");
                         return;
                     }
                     try{Panel(c,packet);}
-                    catch(Exception e) when(e is IOException or CryptographicException){Console.WriteLine("RVS storage failure: "+e.GetType().Name);}
-                    catch(UnauthorizedAccessException){Console.WriteLine("RVS cannot write the universe folder.");}
+                    catch(Exception e) when(e is IOException or CryptographicException){Console.WriteLine("Vessel Security storage failure: "+e.GetType().Name);}
+                    catch(UnauthorizedAccessException){Console.WriteLine("Vessel Security cannot write the universe folder.");}
                 }
                 return;
             }
             if(msg.Data is ChatMsgData chat && chat.Text!=null)
             {
-                var args=chat.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+                var text=chat.Text.Trim();
+                var args=text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
                 if(args.Length==0)return;
-                if(args[0].Equals("/rvs",StringComparison.OrdinalIgnoreCase))
+                if(args[0].Equals("/vs",StringComparison.OrdinalIgnoreCase) || args[0].Equals("/rvs",StringComparison.OrdinalIgnoreCase))
                 {
                     msg.Handled=true;
                     chat.Relay=false;
@@ -379,9 +403,11 @@ public sealed partial class RoverSecurity : LmpPlugin
                 chat.Text=string.Empty;
                 if(!ready || !c.Authenticated)return;
                 if(suggestion!=null){Usage(c,suggestion,"E04 - Possible secret withheld.");return;}
-                if(!isCommand){Reply(c,"E04 - Possible secret withheld.","!pinhelp");return;}
+                if(!isCommand){Reply(c,"E04 - Possible secret withheld.","!help");return;}
                 string command=CommandName(args[0].ToLowerInvariant());
                 if(command==null){Reply(c,UnknownCommand);return;}
+                if(command is "!allow" or "!revoke")
+                    args=text.Split((char[])null,3,StringSplitOptions.RemoveEmptyEntries);
                 args[0]=command;
                 try{Chat(c,args);}
                 catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException)

@@ -6,22 +6,18 @@ using System.Security.Cryptography;
 using System.Text;
 using Server.Client;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     static void HostHelp()
     {
-        Console.WriteLine("RVS  |  Host console   /rvs help");
-        Console.WriteLine("  /rvs pair                         Issue a new one-time host code. Pairing replaces the previous host.");
-        Console.WriteLine("  /rvs menu                         Choose an action, vessel or player by number.");
-        foreach(var item in HostActions)Console.WriteLine("  "+("/rvs "+item.Syntax).PadRight(34)+item.Description);
-        Console.WriteLine("Use the full GUID for direct overrides or omit the target for a guided selection.");
-        Console.WriteLine("Player names are exact, including spaces. Use /rvs help to repeat these instructions.");
-        Console.WriteLine("Run /rvs admin password alone. LMP logs command lines. Wait for each hidden prompt.");
-        Console.WriteLine("Use 16-128 printable ASCII characters. Saving ends existing admin sessions.");
-        Console.WriteLine("For redirected input only, put the password in Universe/RVS/admin.txt and use /rvs admin reload.");
-        Console.WriteLine("Share it privately. Sign in through LMP > Vessel Security > Admin.");
-        Console.WriteLine("Admins can view all protected PINs, change access and transfer parked vessels.");
-        Console.WriteLine("Keep the universe and identity.key together when backing up or moving servers.");
+        Console.WriteLine("Vessel Security | Host terminal");
+        Console.WriteLine("  /vs           Open the numbered menu.");
+        Console.WriteLine("  /vs password  Set the private host or shared admin password.");
+        Console.WriteLine("  /vs admins    List or sign out admins, or disable shared login.");
+        Console.WriteLine("  /vs vessels   List protected vessels, transfer ownership or make public.");
+        Console.WriteLine("  /vs help      Show this reference.");
+        Console.WriteLine("Press Esc to cancel. Use an interactive terminal and wait for hidden password prompts.");
+        Console.WriteLine("Set both passwords. Share only the admin password. Admins can view protected PINs.");
     }
 
     bool SessionAdmin(string[] args)
@@ -29,19 +25,16 @@ public sealed partial class RoverSecurity
         if(args.Length==2 && args[1]=="list")
         {
             var names=viewers.Where(x=>x.Key.Authenticated && x.Value.AdminUntil>DateTime.UtcNow).Select(x=>x.Key.PlayerName);
-            Console.WriteLine("RVS active admins: "+string.Join(", ",names.DefaultIfEmpty("none")));
+            Console.WriteLine("Vessel Security active admins: "+string.Join(", ",names.DefaultIfEmpty("none")));
             return true;
         }
-        if(args.Length<3 || args[1] is not ("grant" or "host" or "revoke")){HostHelp();return false;}
+        if(args.Length<3 || args[1]!="revoke"){HostHelp();return false;}
         string name=string.Join(" ",args.Skip(2));
-        var matches=viewers.Where(x=>x.Key.Authenticated && x.Key.PlayerName==name).Take(2).ToArray();
-        if(matches.Length!=1){Console.WriteLine("RVS needs one connected player with that exact name. Omit the name to choose from a list.");return false;}
+        var matches=viewers.Where(x=>x.Key.Authenticated && x.Key.PlayerName==name && x.Value.AdminUntil>DateTime.UtcNow).Take(2).ToArray();
+        if(matches.Length!=1){Console.WriteLine("Vessel Security needs one signed-in admin with that exact name. Use /vs admins.");return false;}
         var view=matches[0].Value;
-        view.Challenge=null;
-        view.Selected=null;
-        view.ConsoleHelp=args[1]=="host";
-        view.AdminUntil=args[1]!="revoke"?DateTime.UtcNow.AddMinutes(15):default;
-        Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN {args[1]} {name}");
+        SignOut(matches[0].Key,view);
+        Console.WriteLine($"Vessel Security {DateTime.UtcNow:O} ADMIN {args[1]} {name}");
         return true;
     }
 
@@ -87,15 +80,25 @@ public sealed partial class RoverSecurity
     }
     string AdminPath=>Path.Combine(Path.GetDirectoryName(path),"admin.key");
 
+    static void EndSession(Viewer view)
+    {
+        view.HostUntil=view.AdminUntil=default;
+        view.Staff=null;
+        view.Challenge=null;
+        view.Selected=null;
+    }
+
+    static void SignOut(ClientStructure client,Viewer view)
+    {
+        bool notify=view.AdminUntil!=default && client.Authenticated;
+        EndSession(view);
+        if(notify)SendManagement(client,"session|admin");
+    }
+
     void EndAdminSessions()
     {
         adminKey=adminSalt=null;
-        foreach(var view in viewers.Values)
-        {
-            view.ConsoleHelp=false;
-            view.AdminUntil=default;
-            view.Challenge=null;
-        }
+        foreach(var (client,view) in viewers)SignOut(client,view);
     }
 
     static bool ValidPassword(string secret)=>secret.Length is >=16 and <=128 &&
@@ -135,53 +138,51 @@ public sealed partial class RoverSecurity
         }
     }
 
-    bool PromptAdminPassword()
+    bool PromptAdminPassword(bool host=false)
     {
+        string role=host?"host":"admin";
         lock(gate){if(!ready)return false;}
         try
         {
             if(Console.IsInputRedirected || Console.IsOutputRedirected)
             {
-                Console.WriteLine("RVS needs an interactive server terminal. Do not enter a password here. See /rvs help.");
+                Console.WriteLine("Vessel Security needs an interactive server terminal. Do not enter a password here. See /vs help.");
                 return false;
             }
-            Console.WriteLine("RVS: use 16-128 printable ASCII characters without leading or trailing spaces.");
-            Console.WriteLine("Saving signs out all vessel admins. Wait for each prompt.");
-            var secret=ReadPrompt("New admin password",true);
+            Console.WriteLine("Vessel Security: use 16-128 printable ASCII characters without leading or trailing spaces.");
+            Console.WriteLine(host?"Saving ends host sessions. Admins stay signed in.":"Saving signs out all admins and hosts.");
+            Console.WriteLine("Wait for each hidden prompt.");
+            var secret=ReadPrompt($"New {role} password",true);
             if(secret!=null && !ValidPassword(secret))
             {
-                Console.WriteLine("Invalid password. No changes. Retry with /rvs admin password.");
+                Console.WriteLine("Invalid password. No changes.");
                 return false;
             }
-            var confirmation=secret==null?null:ReadPrompt("Confirm admin password",true);
+            var confirmation=secret==null?null:ReadPrompt($"Confirm {role} password",true);
             if(confirmation==null || confirmation!=secret)
             {
-                Console.WriteLine(confirmation==null?"Cancelled. No changes.":"Passwords do not match. No changes. Retry with /rvs admin password.");
+                Console.WriteLine(confirmation==null?"Cancelled. No changes.":"Passwords do not match. No changes.");
                 return false;
             }
             var record=PasswordRecord(secret);
             lock(gate)
             {
                 if(!ready)return false;
-                if(!SavePassword(record))return false;
+                if(host)SaveHost(record);
+                else if(!SavePassword(record))return false;
             }
-            Console.WriteLine("RVS admin password saved. Previous sessions ended. Sign in through LMP > Vessel Security > Admin.");
+            Console.WriteLine($"Vessel Security {role} password saved. Previous sessions ended. Sign in through LMP > Vessel Security > Admin.");
             return true;
         }
         catch(Exception e) when(e is IOException or InvalidOperationException or UnauthorizedAccessException or CryptographicException)
         {
-            Console.WriteLine("RVS could not complete password setup. Check the interactive terminal and Universe/RVS permissions.");
+            Console.WriteLine("Vessel Security could not complete password setup. Check the interactive terminal and Universe/RVS permissions.");
             return false;
         }
     }
 
     bool SavePassword(byte[] record)
     {
-        if(File.Exists(Path.ChangeExtension(AdminPath,"txt")))
-        {
-            Console.WriteLine("Pending admin.txt found. Move it aside before changing the password. No changes.");
-            return false;
-        }
         WriteAtomic(AdminPath,record);
         EndAdminSessions();
         adminSalt=record[..16];
@@ -189,73 +190,71 @@ public sealed partial class RoverSecurity
         return true;
     }
 
-    bool LoadAdmin(bool startup)
+    void LoadAdmin()
     {
-        string file=Path.ChangeExtension(AdminPath,"txt");
-        if(!startup && !File.Exists(file))
-        {
-            Console.WriteLine("RVS: no import file. Use /rvs admin password to set or change the password.");
-            return false;
-        }
-        if(startup)EndAdminSessions();
+        EndAdminSessions();
         try
         {
-            if(File.Exists(file))
-            {
-                if(new FileInfo(file).Length>512)throw new InvalidDataException();
-                string secret=File.ReadAllText(file).TrimEnd('\r','\n');
-                if(!ValidPassword(secret))throw new InvalidDataException();
-                WriteAtomic(AdminPath,PasswordRecord(secret));
-                File.Delete(file);
-            }
-            else if(!File.Exists(AdminPath))return false;
-            var bytes=File.ReadAllBytes(AdminPath);
-            if(bytes.Length!=48)throw new InvalidDataException();
-            EndAdminSessions();
-            adminSalt=bytes[..16];
-            adminKey=bytes[16..];
-            Console.WriteLine("RVS shared administration enabled.");
-            return true;
+            if(File.Exists(Path.ChangeExtension(AdminPath,"txt")))
+                Console.WriteLine("Vessel Security ignores legacy admin.txt. Remove it after checking your saved login.");
+            if(!File.Exists(AdminPath))return;
+            var record=File.ReadAllBytes(AdminPath);
+            if(record.Length!=48)throw new InvalidDataException();
+            adminSalt=record[..16];
+            adminKey=record[16..];
+            Console.WriteLine("Vessel Security shared administration enabled.");
         }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or CryptographicException)
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Console.WriteLine(startup?"RVS shared administration disabled. Check admin.txt, admin.key and file permissions.":
-                "RVS import failed. Current sessions unchanged. Check admin.txt and file permissions before restarting.");
-            return false;
+            Console.WriteLine("Vessel Security shared login disabled. Check admin.key and file permissions.");
         }
     }
 
-    bool ConfigureAdmin(string action)
+    bool DisableAdmin()
     {
-        if(action=="reload")return LoadAdmin(false);
-        if(action!="disable")return false;
         EndAdminSessions();
         try
         {
             File.Delete(AdminPath);
-            Console.WriteLine("RVS shared administration disabled. Remove any pending admin.txt before restart.");
+            Console.WriteLine("Vessel Security shared administration disabled. Use /vs password to restore access.");
             return true;
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine("RVS: shared access stopped for this run. Remove admin.key before restart.");
+            Console.WriteLine("Vessel Security: shared access stopped for this run. Remove admin.key before restart.");
             return false;
         }
     }
 
-    string Authenticate(ClientStructure c,Viewer view,string proof)
+    string CheckSession(ClientStructure c,Viewer view,string action,string arg,bool host)
     {
-        var nonce=view.Challenge;
-        view.Challenge=null;
-        if(adminKey==null)return "error|Admin disabled";
         var now=DateTime.UtcNow;
-        if(nonce==null || now>=view.ChallengeUntil || proof.Length!=44)return "error|Login failed";
-        var digest=HMACSHA256.HashData(adminKey,nonce);
-        if(!CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(proof),digest))
+        if(host && (adminKey==null || view.AdminUntil<=now))
+        {
+            EndSession(view);
             return "error|Login failed";
-        view.ConsoleHelp=false;
+        }
+        var key=host?hostKey:adminKey;
+        if(key==null)return host?"error|Host setup":"error|Admin disabled";
+        if(action=="login")
+        {
+            var nonce=view.Challenge;
+            view.Challenge=null;
+            if(nonce==null || view.HostChallenge!=host || now>=view.ChallengeUntil || arg.Length!=44 ||
+                !CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(arg),HMACSHA256.HashData(key,nonce)))
+                return "error|Login failed";
+            Console.WriteLine($"Vessel Security {now:O} {(host?"HOST":"ADMIN")} login {c.PlayerName}");
+        }
+        else if(action=="enter" || (host?view.HostUntil:view.AdminUntil)<=now)
+        {
+            if(host){view.HostUntil=default;view.Staff=null;}
+            view.HostChallenge=host;
+            view.Challenge=RandomNumberGenerator.GetBytes(32);
+            view.ChallengeUntil=now.AddMinutes(2);
+            return "challenge|"+Convert.ToBase64String(host?hostSalt:adminSalt)+"|"+Convert.ToBase64String(view.Challenge);
+        }
+        if(host)view.HostUntil=now.AddMinutes(15);
         view.AdminUntil=now.AddMinutes(15);
-        Console.WriteLine($"RVS {now:O} ADMIN login {c.PlayerName}");
-        return "ok";
+        return action=="login"?"ok":null;
     }
 }

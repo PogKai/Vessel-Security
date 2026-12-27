@@ -1,7 +1,7 @@
 using KSP.Localization;
 using LmpClient.Systems.SettingsSys;
 
-namespace Retooled.Security
+namespace VesselSecurity
 {
     internal static class ClientLanguage
     {

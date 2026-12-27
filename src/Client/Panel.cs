@@ -10,15 +10,15 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.12.2.0")]
+[assembly:System.Reflection.AssemblyVersion("0.13.0.0")]
 
-namespace Retooled.Security
+namespace VesselSecurity
 {
     [DefaultExecutionOrder(-10000)]
     [KSPAddon(KSPAddon.Startup.Flight,false)]
     public sealed partial class Panel : MonoBehaviour
     {
-        const string Channel=VesselPin.Channel, InputId="Retooled.RVS.panel";
+        const string Channel=VesselPin.Channel, InputId="VesselSecurity.panel";
         readonly ConcurrentQueue<string> responses=new ConcurrentQueue<string>();
         ApplicationLauncherButton toolbar;
         internal bool Visible=>visible;
@@ -33,7 +33,15 @@ namespace Retooled.Security
         string guardName="",cachedKey;
         bool visible, hidden, autoShown, revealing, inputLocked, polling, raise;
         float sent, refresh, expire;
-        string KeyFile => Path.Combine(KSPUtil.ApplicationRootPath,"GameData","RetooledSecurity","PluginData","Keys",id+".key");
+        string KeyFile
+        {
+            get
+            {
+                string root=Path.Combine(KSPUtil.ApplicationRootPath,"GameData");
+                string key=Path.Combine(root,"VesselSecurity","PluginData","Keys",id+".key");
+                return File.Exists(key)?key:Path.Combine(root,"RetooledSecurity","PluginData","Keys",id+".key");
+            }
+        }
         string LegacyKey()
         {
             if(!File.Exists(KeyFile))return "";
@@ -128,9 +136,9 @@ namespace Retooled.Security
             {
                 localError=e is IOException || e is UnauthorizedAccessException || e is InvalidDataException;
                 pending=setup=first=digits=issued=confirm="";state="offline";
-                feedback=localError?"Check the local owner key.":"Could not reach RVS.";
+                feedback=localError?"Check the local owner key.":"Could not reach Vessel Security.";
                 refresh=Time.realtimeSinceStartup+10;
-                Debug.LogWarning("[RVS] "+e.GetType().Name);
+                Debug.LogWarning("[Vessel Security] "+e.GetType().Name);
             }
         }
         void Reloaded(Vessel target)
@@ -222,7 +230,7 @@ namespace Retooled.Security
                 if(fields[3]!="")feedback=fields[3];
                 if(VesselPin.Valid(fields[4]) && visible && !hidden){issued=fields[4];expire=now+60;revealing=false;}
             }
-            if(pending!="" && now-sent>6){state="offline";pending=digits=first=setup=confirm=issued="";feedback="No response from RVS.";refresh=now+8;}
+            if(pending!="" && now-sent>6){state="offline";pending=digits=first=setup=confirm=issued="";feedback="No response from Vessel Security.";refresh=now+8;}
             if(issued!="" && now>=expire){issued=feedback="";revealing=false;}
             if(visible && !hidden && pending=="" && now>refresh)Request("status");
             if(visible && (Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)))
@@ -241,6 +249,7 @@ namespace Retooled.Security
             if(action=="cancel"){confirm=setup=first=digits=feedback="";return;}
             if(action=="show"){revealing=!revealing;return;}
             if(pending!="" && !polling)return;
+            if(action=="arm" && state!="public" || action=="rotate" && state!="owner")return;
             if(action=="control"){
                 if(state!="sync" || vessel==null || vessel.id!=tracked || LockSystem.LockQuery.ControlLockExists(tracked))return;
                 LmpClient.Base.System<LockSystem>.Singleton.AcquireControlLock(tracked,false,true);

@@ -7,7 +7,7 @@ using Server.Client;
 using Server.Context;
 using Server.System;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     sealed record Departure(Guid Id,string Name,DateTime Until,bool Kill,bool Boarding,double Time);
     sealed record Boarding(Guid Id,Entry Record,byte[] Data,double Time,DateTime Until,Departure Eva);

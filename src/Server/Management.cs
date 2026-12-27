@@ -11,7 +11,7 @@ using Server.System;
 using LmpCommon.Message.Data;
 using LmpCommon.Message.Server;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     static string Encode(string value)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
     static string Decode(string value)=>Encoding.UTF8.GetString(Convert.FromBase64String(value));
@@ -72,11 +72,16 @@ public sealed partial class RoverSecurity
         catch(FormatException){result="error|Retry";}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException)
         {result="error|Storage error.";}
+        SendManagement(c,f[0]+"|"+result);
+    }
+
+    static void SendManagement(ClientStructure c,string message)
+    {
         var reply=ServerContext.ServerMessageFactory.CreateNewMessageData<ModMsgData>();
         reply.ModName=VesselPin.Management;
         reply.Relay=false;
         reply.Reliable=true;
-        reply.Data=Encoding.ASCII.GetBytes(f[0]+"|"+result);
+        reply.Data=Encoding.ASCII.GetBytes(message);
         reply.NumBytes=reply.Data.Length;
         MessageQueuer.SendToClient<ModSrvMsg>(c,reply);
     }
@@ -89,9 +94,11 @@ public sealed partial class RoverSecurity
     {
         string cmd=args[0];
         int page=1;
-        if(((cmd=="!vessels" && args.Length==2) || (cmd=="!pilots" && args.Length==3)) &&
+        bool listShips=cmd=="!vessels" && (args.Length==1 || args.Length==2 && args[1].Length<8);
+        bool listPilots=cmd=="!pilots" || cmd=="!vessels" && !listShips;
+        if(((listShips && args.Length==2) || (listPilots && args.Length==3)) &&
            (!int.TryParse(args[^1],out page) || page<1 || page>100000)){Usage(c,cmd);return;}
-        if(cmd=="!vessels")
+        if(listShips)
         {
             var ships=Fleet(c,false).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
             var names=ships.Take(PageSize)
@@ -101,13 +108,13 @@ public sealed partial class RoverSecurity
                     return (name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?Local(c,"Vessel"):name)+" "+UniqueId(x);
                 }).ToArray();
             Reply(c,"Permissions",names.Length==0?"No vessel confirmed.":string.Join(" • ",names),
-                "• !pilots ID • !allow ID • !revoke ID • !resetpin ID confirm • !makepublic ID confirm"+
+                (names.Length==0?"":"• !vessels ID")+
                 (ships.Length>PageSize?" • !vessels "+(page+1):""));
             return;
         }
         if(!ResolveVessel(args[1],out var id)){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
         if(OwnerProof(c,id)==null){Reply(c,DenyOwner);return;}
-        if(cmd=="!pilots" || args.Length==2 && cmd is ("!allow" or "!revoke"))
+        if(listPilots || args.Length==2 && cmd is ("!allow" or "!revoke"))
         {
             var trusted=parked[id].Pilots;
             var allowed=(trusted?.Keys.AsEnumerable()??Enumerable.Empty<string>())
@@ -115,10 +122,11 @@ public sealed partial class RoverSecurity
             var available=EligiblePilots(id).Keys.Where(n=>trusted?.ContainsKey(n)!=true)
                 .OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
             var key=UniqueId(id);
-            var next=allowed.Length>PageSize || available.Length>PageSize?" • !pilots "+key+" "+(page+1):"";
+            var next=allowed.Length>PageSize || available.Length>PageSize?" • !vessels "+key+" "+(page+1):"";
             string Choices(string[] names)=>string.Join(", ",names.Take(PageSize).DefaultIfEmpty("—"));
             Reply(c,"Trusted pilots",Choices(allowed)+" • !revoke "+key+" PLAYER •",
-                "Allow",Choices(available)+" • !allow "+key+" PLAYER"+next);
+                "Allow",Choices(available)+" • !allow "+key+" PLAYER"+next,
+                Parked(id)?"• !resetpin "+key+" confirm • !makepublic "+key+" confirm":"");
             return;
         }
         if(cmd is "!resetpin" or "!makepublic")
@@ -139,7 +147,7 @@ public sealed partial class RoverSecurity
             Reply(c,"New PIN",pin,"•",Short(id));
             return;
         }
-        var name=string.Join(" ",args.Skip(2));
+        var name=args[2];
         var pilot=viewers.Keys.Where(x=>x.Authenticated && x.PlayerName==name).Take(2).ToArray();
         if(cmd=="!allow" && pilot.Length!=1){Usage(c,cmd,"LMP identity unavailable.");return;}
         var error=SetPilot(id,name,cmd=="!allow"?pilot[0]:null);
@@ -152,39 +160,30 @@ public sealed partial class RoverSecurity
     {
         var view=View(c);
         bool host=scope=="host";
-        if(host)
-        {
-            if(action=="pair")return PairHost(c,arg);
-            if(!IsHost(c))return "pair";
-            if(action is "staff" or "appoint" or "reference" or "dismiss" or "password" or "disable" or "reload")
-                return HostManagement(c,view,action,arg);
-        }
         bool admin=host || scope=="admin";
         if(!admin && scope!="own")return "error|Retry";
         if(action=="logout")
         {
-            view.ConsoleHelp=false;
-            view.AdminUntil=default;
-            view.Challenge=null;
-            view.Selected=null;
+            EndSession(view);
             return "ok";
         }
-        if(admin && !host)
+        if(host && action=="leave")
         {
-            if(action=="login")return Authenticate(c,view,arg);
-            if(view.AdminUntil<=DateTime.UtcNow)
-            {
-                view.ConsoleHelp=false;
-                if(adminKey==null)return "error|Admin disabled";
-                view.Challenge=RandomNumberGenerator.GetBytes(32);
-                view.ChallengeUntil=DateTime.UtcNow.AddMinutes(2);
-                return "challenge|"+Convert.ToBase64String(adminSalt)+"|"+Convert.ToBase64String(view.Challenge);
-            }
-            view.AdminUntil=DateTime.UtcNow.AddMinutes(15);
+            view.HostUntil=default;
+            view.Staff=null;
+            if(view.HostChallenge)view.Challenge=null;
+            return "ok";
         }
-        if(action=="tips" && admin)return host || view.ConsoleHelp?"tips|host":"tips";
-        if(action=="console" && admin && (host || view.ConsoleHelp))
-            return "console|/rvs help     /rvs menu     /rvs pair|"+string.Join("|",HostActions.Where(x=>x.Syntax!="admin reload").Select(x=>"/rvs "+x.Syntax));
+        if(admin)
+        {
+            var response=CheckSession(c,view,action,arg,host);
+            if(response!=null)return response;
+        }
+        if(host && action is ("staff" or "dismiss" or "password" or "hostpassword" or "disable"))
+            return HostManagement(c,view,action,arg);
+        if(action=="tips" && admin)return host?"tips|host":"tips";
+        if(action=="console" && host)
+            return "console|/vs|/vs password|/vs admins|/vs vessels|/vs help";
         if(action is "list" or "detail")
         {
             if(!int.TryParse(arg,out int page) || page<0 || page>100000)return "error|Retry";
@@ -261,7 +260,7 @@ public sealed partial class RoverSecurity
             }
             else return "error|Owner access required.";
         }
-        if(admin)Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN {c.PlayerName} {action} {id}");
+        if(admin)Console.WriteLine($"Vessel Security {DateTime.UtcNow:O} ADMIN {c.PlayerName} {action} {id}");
         return "ok";
     }
 }

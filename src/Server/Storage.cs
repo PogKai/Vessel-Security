@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Server.System;
 
-public sealed partial class RoverSecurity
+public sealed partial class VesselSecurityPlugin
 {
     readonly Dictionary<Guid,DateTime> removals=new();
     readonly HashSet<Guid> observed=new();
@@ -55,7 +55,7 @@ public sealed partial class RoverSecurity
             parked=ReadLocks(path+".bak");
             if(File.Exists(path))File.Copy(path,path+".corrupt-"+DateTime.UtcNow.Ticks);
             WriteAtomic(path,JsonSerializer.SerializeToUtf8Bytes(parked));
-            Console.WriteLine("RVS restored locks from the last validated snapshot.");
+            Console.WriteLine("Vessel Security restored locks from the last validated snapshot.");
         }
         WriteAtomic(path+".bak",JsonSerializer.SerializeToUtf8Bytes(parked));
     }
@@ -69,7 +69,7 @@ public sealed partial class RoverSecurity
         try{WriteAtomic(path+".bak",bytes);}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine("RVS ERROR: snapshot update failed. Back up the active database before restarting.");
+            Console.WriteLine("Vessel Security ERROR: snapshot update failed. Back up the active database before restarting.");
         }
     }
 
@@ -102,7 +102,7 @@ public sealed partial class RoverSecurity
             if(now<after)continue;
             Save(id,null);
             ReleaseGuard(id);
-            Console.WriteLine("RVS retired removed vessel "+id);
+            Console.WriteLine("Vessel Security retired removed vessel "+id);
         }
     }
 
