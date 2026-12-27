@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
+using LmpCommon.Message.Data;
+using LmpCommon.Locks;
+using LmpCommon.Message.Data.Chat;
+using LmpCommon.Message.Data.Lock;
+using LmpCommon.Message.Data.Vessel;
+using LmpCommon.Message.Interface;
+using LmpCommon.Message.Server;
+using LmpCommon.Message.Types;
+using Server.Client;
+using Server.Command;
+using Server.Context;
+using Server.Plugin;
+using Server.Server;
+using Server.System;
+
+[assembly:System.Reflection.AssemblyVersion("0.10.0.0")]
+
+public sealed partial class RoverSecurity : LmpPlugin
+{
+    public record Entry(byte[] Salt, byte[] Hash, byte[] Owner, int Digits, byte[] SealedPin=null,bool Identity=false)
+    {
+        public bool NeedsReset() => Digits!=VesselPin.Length;
+    }
+    readonly HashSet<ClientStructure> warned = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ClientStructure,Viewer> viewers = new(ReferenceEqualityComparer.Instance);
+    readonly object gate = new();
+    Dictionary<Guid, Entry> parked = new();
+    readonly Dictionary<Guid,ClientStructure> drivers = new();
+    string path;
+    bool ready;
+    DateTime next;
+    static string Guard(Guid id) => "RVS-" + id.ToString("N");
+    static byte[] Digest(string pin, byte[] salt) =>
+        Rfc2898DeriveBytes.Pbkdf2(pin,salt,600000,HashAlgorithmName.SHA256,32);
+    static string GeneratePin() => RandomNumberGenerator.GetInt32(10000).ToString("D4",System.Globalization.CultureInfo.InvariantCulture);
+
+    public override void OnServerStart()
+    {
+        lock(gate)
+        {
+            ready=false;
+            drivers.Clear();
+            warned.Clear();
+            viewers.Clear();
+            next=default;
+            path=Path.Combine(ServerContext.UniverseDirectory,"RVS","locks.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            parked=File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<Guid,Entry>>(File.ReadAllText(path)) : new();
+            if(parked.Values.Any(x=>x.Salt.Length!=16 || x.Hash.Length!=32 || x.Owner is {Length:not 32} || x.SealedPin is {Length:not 32})) throw new InvalidDataException();
+            LoadIdentityKey();
+            ready=true;
+            var command=new CommandDefinition("rvs",Admin,"Vessel Security: /rvs list | /rvs recover <GUID> <player> | /rvs makepublic <full vessel GUID>");
+            CommandHandler.Commands.AddOrUpdate("rvs",command,(_,old)=>old.Func.Target is RoverSecurity ? command : old);
+            Console.WriteLine($"RVS ready, {parked.Count} locks");
+        }
+    }
+
+    // Only the host console dispatches this. No chat or ModMsgData route.
+    bool Admin(string input)
+    {
+        lock(gate)
+        {
+            var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            if(!ready) return false;
+            if(args.Length==0 || (args.Length==1 && HelpToken(args[0])))
+            {
+                Console.WriteLine("/rvs list | /rvs recover <full GUID> <online player> | /rvs makepublic <full GUID>");
+                return true;
+            }
+            if(args.Length==1 && args[0]=="list")
+            {
+                Console.WriteLine("RVS protected vessels: "+parked.Count);
+                foreach(var pair in parked)
+                    Console.WriteLine($"{pair.Key}  {(pair.Value.Identity ? "LMP identity" : pair.Value.Owner==null ? "PIN" : "legacy key")}  {(pair.Value.NeedsReset()?"reset required":"")}  {LockSystem.LockQuery.GetControlLockOwner(pair.Key)}");
+                return true;
+            }
+            if(args.Length>=3 && args[0]=="recover" && Guid.TryParse(args[1],out var recoverId))
+                return Recover(recoverId,string.Join(" ",args.Skip(2)));
+            if(args.Length!=2 || args[0] is not ("clear" or "makepublic") || !Guid.TryParse(args[1],out var id) || !parked.ContainsKey(id))
+            {
+                Console.WriteLine("RVS: /rvs list | /rvs recover <GUID> <player> | /rvs makepublic <GUID>");
+                return false;
+            }
+            Save(id,null);
+            drivers.Remove(id);
+            var holder=LockSystem.LockQuery.GetControlLock(id);
+            if(holder?.PlayerName==Guard(id) && LockSystem.ReleaseLock(holder))
+            {
+                var release=ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
+                release.Lock=holder;
+                release.LockResult=true;
+                MessageQueuer.SendToAllClients<LockSrvMsg>(release);
+            }
+            Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN cleared protection for {id}");
+            return true;
+        }
+    }
+
+    void Save(Guid id, Entry entry)
+    {
+        var copy=new Dictionary<Guid,Entry>(parked);
+        if(entry==null) copy.Remove(id); else copy[id]=entry;
+        File.WriteAllText(path+".tmp",JsonSerializer.Serialize(copy));
+        File.Move(path+".tmp",path,true);
+        parked=copy;
+        foreach(var view in viewers.Values)
+        {
+            if(entry==null || entry.Identity)view.Keys.Remove(id);
+            view.Changed.Remove(id);
+            if(view.Target==id)view.Notified=false;
+        }
+    }
+
+    string Local(ClientStructure c,string key)=>Words.Get(View(c).Language,key);
+    void Reply(ClientStructure c,params string[] parts)
+    {
+        var data=ServerContext.ServerMessageFactory.CreateNewMessageData<ChatMsgData>();
+        data.From="Server";
+        data.Text="[RVS] "+string.Join(" ",parts.Select(key=>Local(c,key)));
+        data.Relay=false;
+        MessageQueuer.SendToClient<ChatSrvMsg>(c,data);
+    }
+
+    // LMP retains only one control lock per name. Give each parked craft its own holder.
+    void Reserve(Guid id)
+    {
+        var owner=LockSystem.LockQuery.GetControlLockOwner(id);
+        if(drivers.TryGetValue(id,out var c) && owner==c.PlayerName) return;
+        drivers.Remove(id);
+        if(owner==Guard(id)) return;
+        LockSystemSender.SendLockAcquireMessage(null,new LockDefinition(LockType.Control,Guard(id),id),true);
+        Console.WriteLine("RVS reserved "+id);
+    }
+
+    public override void OnUpdate()
+    {
+        lock(gate)
+        {
+            if(!ready || DateTime.UtcNow<next) return;
+            next=DateTime.UtcNow.AddMilliseconds(250);
+            foreach(var id in parked.Keys) Reserve(id);
+            foreach(var pair in viewers) NotifyViewer(pair.Key,pair.Value);
+        }
+    }
+
+    public override void OnClientDisconnect(ClientStructure c)
+    {
+        lock(gate)
+        {
+            warned.Remove(c);
+            viewers.Remove(c);
+            foreach(var id in drivers.Where(x=>ReferenceEquals(c,x.Value)).Select(x=>x.Key).ToArray())
+                drivers.Remove(id);
+        }
+    }
+
+    sealed class Viewer
+    {
+        public readonly Dictionary<Guid,Proof> Keys=new();
+        public readonly HashSet<Guid> Changed=new();
+        public int AutoLanguage;
+        public int? SelectedLanguage;
+        public int Language=>SelectedLanguage??AutoLanguage;
+        public Guid Target;
+        public DateTime PromptAt;
+        public bool Notified, Panel;
+    }
+
+    Viewer View(ClientStructure c)
+    {
+        if(!viewers.TryGetValue(c,out var view))viewers.Add(c,view=new Viewer());
+        return view;
+    }
+
+    public override void OnClientAuthenticated(ClientStructure c)
+    {
+        lock(gate) View(c);
+    }
+
+    // LMP 0.29.2 sends "Spectating <control holder>". Its spectator lock alone has no vessel ID.
+    Guid Watching(ClientStructure c,out bool occupied)
+    {
+        occupied=false;
+        var status=c.PlayerStatus;
+        const string prefix="Spectating ";
+        string text=status?.StatusText;
+        if(!c.Authenticated || text==null || !text.StartsWith(prefix,StringComparison.Ordinal) ||
+           !string.IsNullOrEmpty(status.VesselText) || !LockSystem.LockQuery.SpectatorLockExists(c.PlayerName) ||
+           LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Any())return Guid.Empty;
+        string holder=text[prefix.Length..];
+        if(holder.Length==0)return Guid.Empty;
+        if(holder.StartsWith("RVS-",StringComparison.Ordinal) &&
+           Guid.TryParseExact(holder[4..],"N",out var id) && parked.ContainsKey(id) &&
+           Guard(id)==holder && LockSystem.LockQuery.GetControlLockOwner(id)==holder &&
+           !drivers.ContainsKey(id))return id;
+        var locks=LockSystem.LockQuery.GetAllControlLocks(holder).Take(2).ToArray();
+        if(locks.Length!=1 || !parked.ContainsKey(locks[0].VesselId))return Guid.Empty;
+        occupied=true;
+        return locks[0].VesselId;
+    }
+
+
+    void NotifyViewer(ClientStructure c,Viewer view)
+    {
+        if(view.Panel || !c.Authenticated)return;
+        var target=Watching(c,out var occupied);
+        if(occupied)target=Guid.Empty;
+        if(view.Target!=target)
+        {
+            view.Target=target;
+            view.Notified=false;
+            view.PromptAt=DateTime.UtcNow.AddSeconds(1);
+        }
+        if(target==Guid.Empty || view.Notified || DateTime.UtcNow<view.PromptAt)return;
+        LockedHint(c,target);
+        view.Notified=true;
+    }
+
+    string TakeControl(ClientStructure c,Guid id,string pin,bool ownerAccess)
+    {
+        if(!parked.TryGetValue(id,out var entry))return "No lock on this vessel.";
+        if(!ownerAccess && entry.NeedsReset())return "Ask the owner to reset the PIN or the host to clear protection.";
+        Reserve(id);
+        if(LockSystem.LockQuery.GetAllControlLocks(c.PlayerName).Any() || drivers.ContainsKey(id))
+            return "Vessel or player busy.";
+        if(!ownerAccess && !CryptographicOperations.FixedTimeEquals(entry.Hash,Digest(pin,entry.Salt)))
+        {
+            Console.WriteLine("RVS denied "+id);
+            return "E01 - Incorrect PIN.";
+        }
+        LockSystemSender.SendLockAcquireMessage(c,new LockDefinition(LockType.Control,c.PlayerName,id),true);
+        drivers[id]=c;
+        Console.WriteLine("RVS granted "+id);
+        return "Access granted until exit.";
+    }
+
+    bool IsOwner(Guid id,byte[] key) => key!=null && parked.TryGetValue(id,out var e) &&
+        e.Owner!=null && CryptographicOperations.FixedTimeEquals(e.Owner,key);
+
+
+    void Panel(ClientStructure c, ModMsgData packet)
+    {
+        if(packet.Relay || packet.NumBytes<1 || packet.NumBytes>180 || packet.Data==null ||
+           packet.NumBytes>packet.Data.Length) return;
+        var f=Encoding.ASCII.GetString(packet.Data,0,packet.NumBytes).Split('|');
+        if(f.Length!=5 || !Guid.TryParseExact(f[0],"N",out var id) || id==Guid.Empty ||
+           !Guid.TryParseExact(f[1],"N",out _)) return;
+        var view=View(c);
+        view.Panel=true;
+        if(f[2]=="status" && f[3].StartsWith("lang=",StringComparison.Ordinal)
+           && Words.TryLanguage(f[3].Substring(5),out var language))view.AutoLanguage=language;
+        var proof=OwnerProof(c,id,f[4],f[2]=="arm");
+        var (result,pin)=Operate(c,id,f[2],f[3],proof);
+        if(pin!="")View(c).Changed.Remove(id);
+        else if(f[2]=="status" && View(c).Changed.Remove(id))result="PIN changed in chat.";
+        var holder=LockSystem.LockQuery.GetControlLockOwner(id);
+        bool active=!string.IsNullOrEmpty(holder) && holder!=Guard(id);
+        if(parked.TryGetValue(id,out var record) && record.Identity)
+            proof=OwnerProof(c,id);
+        bool mine=IsOwner(id,proof?.Hash);
+        string state;
+        if(!parked.ContainsKey(id))
+            state=!active?"sync":holder==c.PlayerName?"public":"watch";
+        else if(!Denied(c,id))
+            state=mine?"owner":"guest";
+        else state=active?"watch":mine?"mine":parked[id].NeedsReset()?"reset":"locked";
+        if(state=="owner" && parked[id].NeedsReset())result="Old lock. Set a four-digit PIN.";
+        if(f[2]=="status" && !active && !mine && record is {Identity:false, Owner:not null})
+            result="Legacy proof available";
+        var data=ServerContext.ServerMessageFactory.CreateNewMessageData<ModMsgData>();
+        data.ModName=packet.ModName;
+        data.Relay=false;
+        data.Reliable=true;
+        string body=string.Join("|",f[0],f[1],state,result,pin);
+        data.Data=Encoding.ASCII.GetBytes(body);
+        data.NumBytes=data.Data.Length;
+        MessageQueuer.SendToClient<ModSrvMsg>(c,data);
+    }
+
+    bool Denied(ClientStructure c,Guid id) => parked.ContainsKey(id) &&
+        (!drivers.TryGetValue(id,out var driver) || !ReferenceEquals(c,driver) ||
+         !LockSystem.LockQuery.ControlLockBelongsToPlayer(id,c.PlayerName));
+
+    public override void OnMessageReceived(ClientStructure c,IClientMessageBase msg)
+    {
+        if(msg==null || msg.Handled) return;
+        lock(gate)
+        {
+            if(msg.Data is ModMsgData packet && packet.ModName is VesselPin.Channel or "Retooled.RVS.2" or "Retooled.RVS.1")
+            {
+                msg.Handled=true;
+                if(ready && c.Authenticated)
+                {
+                    if(packet.ModName!=VesselPin.Channel)
+                    {
+                        if(!packet.Relay && warned.Add(c))Reply(c,"Update the RVS panel.","LMP >","Vessel Security");
+                        return;
+                    }
+                    try{Panel(c,packet);}
+                    catch(Exception e) when(e is IOException or CryptographicException){Console.WriteLine("RVS storage failure: "+e.GetType().Name);}
+                    catch(UnauthorizedAccessException){Console.WriteLine("RVS cannot write the universe folder.");}
+                }
+                return;
+            }
+            if(msg.Data is ChatMsgData chat && chat.Text!=null)
+            {
+                var args=chat.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+                if(args.Length==0)return;
+                bool isCommand=args[0][0]=='!';
+                string suggestion=isCommand?null:ChatPrivacy.SlashSuggestion(args[0]);
+                if(!isCommand && suggestion==null && !ChatPrivacy.Withhold(chat.Text))return;
+                msg.Handled=true;
+                chat.Relay=false;
+                chat.Text=string.Empty;
+                if(!ready || !c.Authenticated)return;
+                if(suggestion!=null){Usage(c,suggestion,"E04 - Possible secret withheld.");return;}
+                if(!isCommand){Reply(c,"E04 - Possible secret withheld.","!pinhelp");return;}
+                string command=CommandName(args[0].ToLowerInvariant());
+                if(command==null){Reply(c,UnknownCommand);return;}
+                args[0]=command;
+                try{Chat(c,args);}
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or CryptographicException)
+                {Reply(c,"Storage error.","!status","Contact the host.");}
+                return;
+            }
+            if(msg.Data is LmpCommon.Message.Data.PlayerStatus.PlayerStatusSetMsgData && c.Authenticated)
+                View(c);
+            if(msg.Data is LockReleaseMsgData release && release.Lock?.Type==LockType.Control &&
+               (!ready || !c.Authenticated || release.Lock.PlayerName!=c.PlayerName || Denied(c,release.Lock.VesselId)))
+            {
+                msg.Handled=true;
+                return;
+            }
+            if(msg.Data is LockAcquireMsgData request && request.Lock?.Type==LockType.Control)
+            {
+                var id=request.Lock.VesselId;
+                if(!ready || !c.Authenticated || request.Lock.PlayerName!=c.PlayerName || Denied(c,id))
+                {
+                    msg.Handled=true;
+                    if(ready && c.Authenticated) {if(parked.ContainsKey(id))Reserve(id);LockSystemSender.SendAllLocks(c);}
+                }
+            }
+            if(msg.Data is VesselBaseMsgData v)
+            {
+                if(!ready || (v is VesselCoupleMsgData pair && Denied(c,pair.CoupledVesselId)) ||
+                   (Denied(c,v.VesselId) && v.VesselMessageType is not
+                    VesselMessageType.Sync) ||
+                   (v is VesselDecoupleMsgData split && Denied(c,split.NewVesselId)) ||
+                   (v is VesselUndockMsgData undock && Denied(c,undock.NewVesselId)))
+                    msg.Handled=true;
+            }
+        }
+    }
+}

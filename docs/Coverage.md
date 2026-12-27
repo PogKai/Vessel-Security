@@ -1,0 +1,62 @@
+# Vessel Security 0.10.0 · Acceptance map
+
+```mermaid
+mindmap
+  root((Vessel Security))
+    Vessel
+      Public until protected
+      One record per vessel GUID
+      No part or craft dependencies
+      Optional LMP menu integration
+        Vessel Security below LMP icons
+        Toggle instructions without changing the checkbox
+        Open on next flight once
+        Toggle the panel in flight
+        Set the PIN while controlling the vessel
+        Use LMP skin and buttons
+      Name and short ID without a vessel viewer
+    PIN
+      Exactly four digits including leading zeros
+      Confirm a chosen PIN
+      Generate or reset
+      Reject stale codes
+      Mask and clear display
+      Show E01 and allow immediate retry
+      Explain malformed or unchanged PINs with E02 and E03
+    Owner
+      Exact LMP username and device ID per vessel
+      Recognize owners across chat and GUI
+      Migrate old keys after owner proof
+      Display the current PIN with owner proof
+      Resume without PIN
+      Remove protection
+      Regain access after losing PIN
+    Multiplayer
+      Spectate by default when locked
+      Allow guest until exit
+      Keep active driver in control
+      Distinguish waiting for control from an occupied craft
+      Request available control without forcing a takeover
+      Refuse guest changes
+      Restore reserved lock on departure
+      Keep protection active without the panel
+        Reserve protected craft on the server
+        Show a private PIN prompt in standard LMP chat
+        Share one authorization path for chat and panel
+        Keep commands starting with ! private
+        Allow ordinary numbers in public chat
+        Leave public craft and normal chat alone
+      Notify players using a six-digit GUI to upgrade
+      Language and help
+        Follow LMP in the overlay
+        Use private language choices per connection
+        Give private syntax help before checking flight status
+        Never echo a supplied PIN or key in an error
+    Host
+      Persist salted verifier, encrypted PIN and owner fingerprint
+      Recover to one verified player while parked
+      Restore state on restart
+      List protected vessels
+      Clear one lock from the console
+      Keep old locks protected until reset or cleared
+```

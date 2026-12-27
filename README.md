@@ -1,0 +1,19 @@
+# Retooled Vessel Security
+
+Optional per-vessel PIN protection for Kerbal Space Program servers running LunaMultiplayer 0.29.2.
+
+The server recognizes a returning owner by the exact LMP name and device identifier. Guests use a four-digit PIN and keep control until they leave. Players can use ordinary LMP chat or add the in-game panel. Use this with a trusted group. LMP reports the name and device without independent account verification.
+
+[Installation, commands and recovery](docs/Guide.md) · [Validation](docs/Validation.md) · [Feature map](docs/Coverage.md)
+
+## Using Vessel Security
+
+Install the server plugin to enable protection. The in-game panel is optional. While piloting a public vessel, choose **Set PIN** in the LMP window or use `!lock` in chat. Check for a private response to `!pinhelp` before sending a PIN. Ordinary chat is public.
+
+## Source
+
+| Directory | Contents |
+| --- | --- |
+| `src/Server` | Access rules, storage, chat and host commands |
+| `src/Client` | Optional LMP menu, keypad and flight panel |
+| `src/Shared` | Protocol, PIN validation and 14 languages |

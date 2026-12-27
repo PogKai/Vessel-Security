@@ -1,0 +1,11 @@
+internal static class VesselPin
+{
+    internal const string Channel = "Retooled.RVS.3";
+    internal const int Length = 4;
+    internal static bool Valid(string value)
+    {
+        if (value == null || value.Length != Length) return false;
+        foreach (char c in value) if (c < '0' || c > '9') return false;
+        return true;
+    }
+}

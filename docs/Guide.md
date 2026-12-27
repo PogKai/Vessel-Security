@@ -1,0 +1,107 @@
+# Retooled Vessel Security 0.10.0 • LunaMultiplayer 0.29.2
+
+A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
+
+## Quick start for players
+
+1. Open LMP chat and send `!pinhelp`. **Wait for a private [RVS] reply listing `!lock` and `!unlock` before sending any secrets.** Older servers may broadcast unrecognized commands. If there is no answer, stop and check with the host. Treat ordinary chat as public.
+2. While driving a public vessel, send `!lock` for a random PIN or `!lock 0123` to choose one. RVS remembers your exact LMP name and device together. Share only the four-digit PIN privately with guests.
+3. Leave the vessel. The server holds it until an authorized pilot returns. To borrow it, spectate the vessel and wait for its private prompt. Type `!unlock 0123` with the actual four digits, including any leading zero. The guest can fly until they leave.
+4. Return with the same LMP name and device. Select your parked vessel and send `!resume` or click **Resume control**. No player key is needed for new locks. Use `!status` to check your role.
+
+## Languages
+
+The overlay follows the language in LMP settings. If LMP has no supported selection, it tries KSP’s language and then English. Open the panel in flight to send your language preference to the server. The server uses English for standard LMP clients until they choose a language.
+
+In LMP chat, type `!language` to see the choices. Use `!language fr` for French, for example. `!lang` is a shortcut. Your choice affects only your private RVS replies on this connection. It overrides the panel’s language for chat until you send `!language auto` or reconnect. Commands and error codes stay the same for everyone.
+
+| Code | Language | Code | Language |
+| --- | --- | --- | --- |
+| en | English | es | Español |
+| fr | Français | de | Deutsch |
+| it | Italiano | nl | Nederlands |
+| da | Dansk | sv | Svenska |
+| fi | Suomi | pl | Polski |
+| cs | Čeština | ru | Русский |
+| ja | 日本語 | zh | 简体中文 |
+
+Each DLL contains its own translations. This package includes server and overlay 0.10.0. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
+
+## Private command help
+
+- Send `!pinhelp` for the command list. Use `!pinhelp unlock` or `!pinhelp !unlock` for a specific command.
+- Append `help`, `?` or `--help` to any player command. For example, `!resetpin help` explains the syntax and leaves your PIN unchanged. You can request help before entering flight.
+- When RVS recognizes a malformed command it sends only you a correction, without repeating the values you entered. For example, sending `!unlock` with no PIN returns `E02 - Missing argument. • Usage !unlock PIN • Enter the four-digit PIN` in English. Replace PIN with four digits.
+- Every message whose first non-whitespace character is `!` is a command. An unknown command, even a lone `!`, gets only the private reply `[RVS] Unknown command. Please try again.` in your selected language. RVS never guesses what you meant. An exclamation point later in a sentence is ordinary punctuation.
+- Hosts should upgrade the server first. The current overlay also supports automatic ownership. RVS consumes all leading `!` messages it receives, including commands another chat plugin might use. Check compatibility with other chat plugins.
+
+## LMP chat reference
+
+Commands are case-insensitive. Replace PIN with the four digits. Brackets indicate optional arguments. Send one command per message. Never send digits or keys by themselves.
+
+| Command | When to use it |
+| --- | --- |
+| `!language` or `!language es` | Show language codes or choose Spanish for your session. |
+| `!pinhelp` | Get the command summary privately. |
+| `!status` | Identify the current vessel, protection and available actions. After switching vessels wait for this reply before using a PIN. |
+| `!lock` or `!lock 0123` | While driving a public vessel, generate a PIN or set your own. The lock engages on exit. |
+| `!unlock 0123` | Take control of the parked vessel you are spectating. No vessel ID needed. A seated pilot keeps priority. |
+| `!drive 1234abcd 0123` | Compatibility form. The ID must uniquely match the protected vessel in view. Use its full GUID without hyphens if needed. |
+| `!resume` | Resume as owner with the same LMP name and device. Another pilot keeps control until they leave. |
+| `!showpin` | While driving as verified owner, request the current PIN privately. This stays in your LMP chat history. |
+| `!changepin 0123` | Choose a new four-digit PIN while driving as owner. The previous PIN expires. |
+| `!resetpin` | Generate a new random PIN while driving as owner. Your ownership stays the same. |
+| `!makepublic` then `!makepublic confirm` | Review the warning and confirm while driving as owner. This deletes protection and ends ownership. Anyone can fly after you leave. |
+
+Only use disposable game PINs and trusted servers. Chat commands travel via LMP. On this server RVS consumes all messages starting with `!` before normal LMP broadcast and replies only to the sender. **Numbers in ordinary chat are public**, including a four-digit message on its own. Always use the command prefix or enter digits directly into the focused keypad. RVS also filters likely pasted commands and slash-prefixed PIN command mistakes. Ordinary text, other plugins, client logs or a missing server plugin can expose secrets. LMP messages are not end-to-end encrypted. Use the overlay to avoid putting secrets in chat.
+
+**Upgrading from 0.7 or 0.8** — Replace the server DLL and keep saved credentials. Older overlays can still connect. Replace the client DLL too if you want the translated panel. Old chat commands `!rvs`, `!security`, `!park`, `!pin`, `!owner`, `!resetpin PIN` and `!unpark confirm` remain available. The console still accepts `/rvs clear GUID`.
+
+## Optional overlay
+
+With KSP closed, copy **Optional-Client/GameData** from the full package or **GameData** from the client-only zip into the KSP directory beside KSP_x64.exe. Merge GameData. Keep any old Keys folder private until older locks have been migrated. LMP and its compatible Harmony dependency must already work. No modpack rebuild is required.
+
+Tap **LMP → Vessel Security** in flight to open or close the panel immediately. At the Space Center or in the editor, the same button shows or hides the instructions and **Open on next flight**. Folding the instructions keeps that choice. The checkbox clears after it opens the panel on the next flight. PINs belong to a live vessel, never to the saved design.
+
+- While driving a public vessel, choose **Set PIN**, enter it twice and save, or choose **Generate random PIN**. Ownership follows the same rules as chat. The overlay creates no new key files.
+- Guests use **Unlock** or **Spectate**. Owners use **Resume control**, **View current PIN**, **Change PIN**, **Reset PIN** or **Remove protection**. Displayed PINs are masked, can be shown for up to 60 seconds and clear on close or vessel switch.
+- Switch between chat and the overlay at any time. Installing or removing the overlay does not change ownership.
+- **Offline** means the client cannot confirm access. Check the connection and server plugin. A client by itself cannot protect vessels.
+
+## Ownership and recovery
+
+RVS uses the LMP name exactly, including capitalization, and the device identifier reported by LMP. Different names on the same machine have separate rights. Two people sharing both the name and device look like one owner. LMP supplies these values from the client. Use this mode with a trusted group. The pair does not prove account ownership.
+
+| Situation | What to do |
+| --- | --- |
+| Forgot the PIN | Resume as owner. Use `!showpin` to view it or `!resetpin` to replace it. |
+| New PC, changed name or changed device ID | Use the original pair or ask the host for recovery while the vessel is parked. A PIN alone grants guest access. |
+| LMP identity unavailable | Check the server log and device support. No lock can be created with a blank or unsupported identifier. |
+| Older chat lock | Use `!resume KEY` once with the original 24-character key to bind that lock to your current name and device. |
+| Older GUI lock | Keep the original local key and choose **Resume control** with the updated overlay. Once migrated, RVS ignores the old key. |
+| Missing legacy key or shared lock | Ask the host to verify you and recover the parked record. Older locks without display data require a new PIN before display. Reset six-digit locks to four digits. |
+| Vessel busy or no vessel confirmed | Wait for the pilot to leave and LMP to sync. Select the parked vessel, wait for the private hint or repeat `!status`. The chat shortcut requires a live spectator lock and matching LMP status. |
+| E01 / E02 / E03 / E04 | Wrong PIN / use four digits / choose a different PIN / likely secret withheld. Retry immediately. E04 never performs the intended command. |
+
+## Host installation and console
+
+1. Stop the LMP server and back up its universe. Extract the package to a temporary directory. Copy **Server/Plugins/RVS.dll** to **Plugins/RVS.dll** beside the server's other plugins. Keep only one copy. Do not put the client in the server Plugins folder.
+2. Start the server and check for **RVS ready** and no storage or identity errors before admitting players. Stop it for backups. Preserve the whole universe, including **Universe/RVS/locks.json** and **Universe/RVS/identity.key** together. The server creates the key on first startup. Keep it private.
+3. Allow RetooledSecurity.dll as optional if using strict LMP mod control. Players can stay on standard LMP. Share the client-only zip with anyone who wants the overlay. Never share the server database or an existing local Keys directory.
+
+| Host console command | Purpose |
+| --- | --- |
+| `/rvs help` | Show host command syntax in the server console. |
+| `/rvs list` | List full vessel GUIDs, credential type, older locks and current controller. Match the short ID first, then verify the full GUID. |
+| `/rvs recover GUID PlayerName` | Transfer a parked lock to one connected player. Verify their identity independently, then use the full vessel GUID and exact player name. This replaces the PIN, sends it privately to the recipient, and binds ownership to their current name and device. |
+| `/rvs makepublic GUID` | Master override. Completely remove the lock by full GUID. A waiting spectator can immediately take control of the now-public craft. An active pilot keeps normal LMP control. Use recovery when you need to retain protection. |
+
+Console commands are host-only. There is no master PIN or username exemption. If the server key is missing while identity locks exist, RVS keeps the locks and guest PIN access, but disables automatic ownership and new locks. Restore the matching server key and restart. The host can still clear a lock.
+
+**Uninstalling** — Removing the overlay leaves protection intact. Removing the server plugin and restarting LMP disables protection and private command handling. Tell everyone to stop sending commands first. Craft remain in the universe. Keep the RVS folder for a later reinstall.
+
+## What the lock covers
+
+The server authorizes piloting by connection and vessel GUID. It rejects unauthorized control requests, releases and protected state changes. Temporary driving rights end on departure or disconnect. Locks persist through restarts. Each new record contains a salted PIN verifier, a vessel-specific owner fingerprint and an encrypted PIN for owner display. RVS omits the raw name and device ID from these records. LMP may log both. Protect server logs and backups.
+
+Use with a trusted group. Four digits give 10,000 choices and retries have no cooldown. This cannot guarantee protection from guessing, impersonation, hostile server operators, other plugins, collisions, weapons or all peer-simulated physics. Check protection after docking, splitting or any change of vessel GUID. An unprotected craft can be claimed by its current pilot.

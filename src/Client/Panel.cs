@@ -1,0 +1,226 @@
+using System;
+using System.IO;
+using System.Collections.Concurrent;
+using System.Text;
+using KSP.UI.Screens;
+using UnityEngine;
+using LmpClient;
+using LmpClient.Events;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.ModApi;
+using LmpCommon.Enums;
+
+[assembly:System.Reflection.AssemblyVersion("0.10.0.0")]
+
+namespace Retooled.Security
+{
+    [DefaultExecutionOrder(-10000)]
+    [KSPAddon(KSPAddon.Startup.Flight,false)]
+    public sealed partial class Panel : MonoBehaviour
+    {
+        const string Channel=VesselPin.Channel, InputId="Retooled.RVS.panel";
+        readonly ConcurrentQueue<string> responses=new ConcurrentQueue<string>();
+        ApplicationLauncherButton toolbar;
+        internal bool Visible=>visible;
+        internal bool Ready=>vessel!=null && FlightGlobals.ready && id!="";
+        Vessel vessel;
+        string id="", pending="", state="", feedback="", digits="", issued="", confirm="";
+        string setup="", first="";
+        bool Entering => state=="locked" || setup!="";
+        bool Busy => pending!="" && !polling;
+        int RevealSeconds => Mathf.Max(0,Mathf.CeilToInt(expire-Time.realtimeSinceStartup));
+        bool keyboard, localError;
+        string guardName="",cachedKey;
+        bool visible, hidden, autoShown, revealing, inputLocked, polling, raise;
+        float sent, refresh, expire;
+        string KeyFile => Path.Combine(KSPUtil.ApplicationRootPath,"GameData","RetooledSecurity","PluginData","Keys",id+".key");
+        string LegacyKey()
+        {
+            if(!File.Exists(KeyFile))return "";
+            var saved=File.ReadAllText(KeyFile).Trim();
+            if(saved.Length!=64 || !Array.TrueForAll(saved.ToCharArray(),Uri.IsHexDigit))
+                throw new InvalidDataException("Invalid legacy owner key");
+            return saved;
+        }
+        void Start()
+        {
+            SecurityMenu.Flight=this;
+            if(!SecurityMenu.Installed)GameEvents.onGUIApplicationLauncherReady.Add(AddToolbar);
+            GameEvents.onHideUI.Add(Hide);
+            GameEvents.onShowUI.Add(Unhide);
+            ModApiEvent.onModMessageReceived.Add(Receive);
+            if(!SecurityMenu.Installed && ApplicationLauncher.Ready) AddToolbar();
+        }
+        void AddToolbar()
+        {
+            if(toolbar!=null || ApplicationLauncher.Instance==null)return;
+            icon=GameDatabase.Instance.GetTexture("LunaMultiplayer/Button/LMPButton",false)??Texture2D.whiteTexture;
+            toolbar=ApplicationLauncher.Instance.AddModApplication(Open,Close,null,null,null,null,
+                ApplicationLauncher.AppScenes.FLIGHT,icon);
+        }
+        void Hide(){hidden=true;revealing=false;digits=first="";Focus(false);}
+        void Unhide(){hidden=false;refresh=0;}
+        void Focus(bool active)
+        {
+            if(active==inputLocked)return;
+            inputLocked=active;
+            if(active) InputLockManager.SetControlLock(ControlTypes.KEYBOARDINPUT|ControlTypes.CUSTOM_ACTION_GROUPS|ControlTypes.PAUSE,InputId);
+            else InputLockManager.RemoveControlLock(InputId);
+        }
+        void OnDestroy()
+        {
+            if(SecurityMenu.Flight==this)SecurityMenu.Flight=null;
+            GameEvents.onGUIApplicationLauncherReady.Remove(AddToolbar);
+            GameEvents.onHideUI.Remove(Hide);
+            GameEvents.onShowUI.Remove(Unhide);
+            ModApiEvent.onModMessageReceived.Remove(Receive);
+            Focus(false);
+            if(toolbar!=null && ApplicationLauncher.Instance!=null) ApplicationLauncher.Instance.RemoveModApplication(toolbar);
+        }
+        public void Open()
+        {
+            visible=true;raise=true;keyboard=true;
+            if(toolbar!=null)toolbar.SetTrue(false);
+            if(pending=="") Request("status");
+        }
+        public void Close()
+        {
+            visible=false; revealing=false;
+            digits=issued=confirm=feedback=setup=first=pending=state="";
+            if(toolbar!=null)toolbar.SetFalse(false);
+            Focus(false);
+        }
+        void Receive(string name,byte[] bytes)
+        {
+            if(name==Channel && bytes!=null && bytes.Length<=320)
+                responses.Enqueue(Encoding.ASCII.GetString(bytes));
+        }
+        void Request(string action)
+        {
+            if(pending!="" || id=="")return;
+            if(MainSystem.NetworkState!=ClientState.Running){state="offline";return;}
+            try
+            {
+                localError=false;
+                string owner="";
+                if(action=="legacy-status")
+                {
+                    action="status";
+                    owner=cachedKey=LegacyKey();
+                    if(owner=="")return;
+                }
+                polling=action=="status";
+                pending=Guid.NewGuid().ToString("N");
+                sent=Time.realtimeSinceStartup;
+                // A periodic refresh must never contain digits typed so far.
+                var code=action=="drive" || ((action=="arm" || action=="rotate") && setup!="")?digits:"";
+                if((code!="" || action=="drive") && !VesselPin.Valid(code)){pending="";return;}
+                string payload=action=="status"?"lang="+Words.Codes[ClientLanguage.Current]:code;
+                var body=string.Join("|",id,pending,action,payload,owner);
+                LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(Channel,Encoding.ASCII.GetBytes(body),false);
+                if(action!="status"){digits=feedback=issued=confirm=setup=first="";revealing=false;}
+            }
+            catch(Exception e)
+            {
+                localError=e is IOException || e is UnauthorizedAccessException || e is InvalidDataException;
+                pending=setup=first=digits=issued=confirm="";state="offline";
+                feedback=localError?"Check the local owner key.":"Could not reach RVS.";
+                refresh=Time.realtimeSinceStartup+10;
+                Debug.LogWarning("[RVS] "+e.GetType().Name);
+            }
+        }
+        void Update()
+        {
+            var current=FlightGlobals.ActiveVessel;
+            if(current!=vessel || (current!=null && current.id!=tracked))
+            {
+                Close();vessel=current;
+                tracked=current==null?Guid.Empty:current.id;
+                id=tracked==Guid.Empty?"":tracked.ToString("N");
+                guardName="RVS-"+id;
+                cachedKey=null;autoShown=false;localError=false;
+            }
+            if(vessel==null || !FlightGlobals.ready){Focus(false);return;}
+            float now=Time.realtimeSinceStartup;
+            if(MainSystem.NetworkState!=ClientState.Running)
+            {
+                state="offline";pending=digits=issued=confirm=feedback=setup=first="";
+                autoShown=false;localError=false;refresh=0;Focus(false);return;
+            }
+            if(SecurityMenu.OpenNext && id!=""){SecurityMenu.OpenNext=false;Open();}
+            var guard=LockSystem.LockQuery.GetControlLockOwner(vessel.id)==guardName;
+            if(guard && !autoShown){autoShown=true;Open();}
+            if(!guard)autoShown=false;
+            while(responses.TryDequeue(out var raw))
+            {
+                var fields=raw.Split('|');
+                if(fields.Length!=5 || fields[0]!=id || pending=="" || fields[1]!=pending)continue;
+                pending="";refresh=now+(fields[2]=="sync"?1.5f:4);
+                if(state!=fields[2]){confirm=digits=issued=feedback=setup=first="";revealing=false;keyboard=true;}
+                state=fields[2];
+                if(fields[3]=="Legacy proof available")
+                {
+                    if(cachedKey==null)Request("legacy-status");
+                    continue;
+                }
+                if(fields[3]=="PIN changed in chat."){issued="";revealing=false;}
+                if(fields[3]!="")feedback=fields[3];
+                if(VesselPin.Valid(fields[4]) && visible && !hidden){issued=fields[4];expire=now+60;revealing=false;}
+            }
+            if(pending!="" && now-sent>6){state="offline";pending=digits=first=setup=confirm=issued="";feedback="No response from RVS.";refresh=now+8;}
+            if(issued!="" && now>=expire){issued=feedback="";revealing=false;}
+            if(visible && !hidden && pending=="" && now>refresh)Request("status");
+            if(visible && (Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)))
+            {
+                var pos=Input.mousePosition;
+                keyboard=window.Contains(new Vector2(pos.x,Screen.height-pos.y));
+                if(!keyboard)revealing=false;
+            }
+            Focus(visible && !hidden && keyboard && Entering);
+        }
+        Guid tracked;
+
+        void Act(string action)
+        {
+            if(action=="close"){Close();return;}
+            if(action=="cancel"){confirm=setup=first=digits=feedback="";return;}
+            if(action=="show"){revealing=!revealing;return;}
+            if(pending!="" && !polling)return;
+            if(action=="control"){
+                if(state!="sync" || vessel==null || vessel.id!=tracked || LockSystem.LockQuery.ControlLockExists(tracked))return;
+                LmpClient.Base.System<LockSystem>.Singleton.AcquireControlLock(tracked,false,true);
+                feedback="Request sent.";refresh=Time.realtimeSinceStartup+.5f;
+                return;
+            }
+            if(action=="drive" && !Entering)return;
+            if(action=="choose"){
+                if(state!="owner" && state!="public")return;
+                setup=state=="owner"?"rotate":"arm";keyboard=true;
+                first=digits=feedback=issued=confirm="";
+                return;
+            }
+            if(action=="rotate" || action=="remove")
+            {
+                if(confirm!=action){confirm=action;revealing=false;feedback="";return;}
+            }
+            if(Entering)
+            {
+                if(action=="del"){if(digits.Length>0)digits=digits.Substring(0,digits.Length-1);return;}
+                if(action=="clear"){digits="";return;}
+                if(action.Length==1 && action[0]>='0' && action[0]<='9'){if(digits.Length<VesselPin.Length)digits+=action;feedback="";return;}
+                if(action=="drive")
+                {
+                    if(!VesselPin.Valid(digits))return;
+                    if(setup!="")
+                    {
+                        if(first==""){first=digits;digits="";return;}
+                        if(first!=digits){first=digits="";feedback="PINs differ. Try again.";return;}
+                        action=setup;
+                    }
+                }
+            }
+            if(polling)pending="";
+            Request(action);
+        }
+    }
+}
