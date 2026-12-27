@@ -81,6 +81,10 @@ public sealed partial class RoverSecurity
         MessageQueuer.SendToClient<ModSrvMsg>(c,reply);
     }
 
+    Dictionary<string,ClientStructure> EligiblePilots(Guid id)=>
+        viewers.Keys.Where(x=>x.Authenticated && IdentityProof(x,id)!=null && OwnerProof(x,id)==null)
+            .GroupBy(x=>x.PlayerName).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.First());
+
     void PermissionChat(ClientStructure c,string[] args)
     {
         string cmd=args[0];
@@ -89,24 +93,32 @@ public sealed partial class RoverSecurity
            (!int.TryParse(args[^1],out page) || page<1 || page>100000)){Usage(c,cmd);return;}
         if(cmd=="!vessels")
         {
-            var names=Fleet(c,false).Skip((page-1)*PageSize).Take(PageSize)
+            var ships=Fleet(c,false).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
+            var names=ships.Take(PageSize)
                 .Select(x=>
                 {
                     var name=NameOf(x);
-                    return (name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?Local(c,"Vessel"):name)+" "+Short(x);
+                    return (name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?Local(c,"Vessel"):name)+" "+UniqueId(x);
                 }).ToArray();
             Reply(c,"Permissions",names.Length==0?"No vessel confirmed.":string.Join(" • ",names),
-                "• !pilots ID • !allow ID PLAYER • !revoke ID PLAYER • !resetpin ID confirm • !makepublic ID confirm");
+                "• !pilots ID • !allow ID • !revoke ID • !resetpin ID confirm • !makepublic ID confirm"+
+                (ships.Length>PageSize?" • !vessels "+(page+1):""));
             return;
         }
-        var ids=parked.Keys.Where(x=>x.ToString("N").StartsWith(args[1],StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-        if(args[1].Length<8 || ids.Length!=1){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
-        var id=ids[0];
+        if(!ResolveVessel(args[1],out var id)){Usage(c,cmd,"Vessel ID missing, ambiguous or different.");return;}
         if(OwnerProof(c,id)==null){Reply(c,DenyOwner);return;}
-        if(cmd=="!pilots")
+        if(cmd=="!pilots" || args.Length==2 && cmd is ("!allow" or "!revoke"))
         {
-            var pilots=parked[id].Pilots?.Keys.OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize);
-            Reply(c,"Trusted pilots",pilots==null?"—":string.Join(", ",pilots));
+            var trusted=parked[id].Pilots;
+            var allowed=(trusted?.Keys.AsEnumerable()??Enumerable.Empty<string>())
+                .OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
+            var available=EligiblePilots(id).Keys.Where(n=>trusted?.ContainsKey(n)!=true)
+                .OrderBy(x=>x).Skip((page-1)*PageSize).Take(PageSize+1).ToArray();
+            var key=UniqueId(id);
+            var next=allowed.Length>PageSize || available.Length>PageSize?" • !pilots "+key+" "+(page+1):"";
+            string Choices(string[] names)=>string.Join(", ",names.Take(PageSize).DefaultIfEmpty("—"));
+            Reply(c,"Trusted pilots",Choices(allowed)+" • !revoke "+key+" PLAYER •",
+                "Allow",Choices(available)+" • !allow "+key+" PLAYER"+next);
             return;
         }
         if(cmd is "!resetpin" or "!makepublic")
@@ -139,7 +151,15 @@ public sealed partial class RoverSecurity
     string Management(ClientStructure c,string action,string scope,string target,string arg)
     {
         var view=View(c);
-        bool admin=scope=="admin";
+        bool host=scope=="host";
+        if(host)
+        {
+            if(action=="pair")return PairHost(c,arg);
+            if(!IsHost(c))return "pair";
+            if(action is "staff" or "appoint" or "reference" or "dismiss" or "password" or "disable" or "reload")
+                return HostManagement(c,view,action,arg);
+        }
+        bool admin=host || scope=="admin";
         if(!admin && scope!="own")return "error|Retry";
         if(action=="logout")
         {
@@ -149,7 +169,7 @@ public sealed partial class RoverSecurity
             view.Selected=null;
             return "ok";
         }
-        if(admin)
+        if(admin && !host)
         {
             if(action=="login")return Authenticate(c,view,arg);
             if(view.AdminUntil<=DateTime.UtcNow)
@@ -162,9 +182,9 @@ public sealed partial class RoverSecurity
             }
             view.AdminUntil=DateTime.UtcNow.AddMinutes(15);
         }
-        if(action=="tips" && admin)return view.ConsoleHelp?"tips|host":"tips";
-        if(action=="console" && admin && view.ConsoleHelp)
-            return "console|/rvs help|/rvs list|/rvs recover GUID Player Name|/rvs makepublic GUID|/rvs admin list|/rvs admin grant Player Name|/rvs admin host Player Name|/rvs admin revoke Player Name|/rvs admin password|/rvs admin disable";
+        if(action=="tips" && admin)return host || view.ConsoleHelp?"tips|host":"tips";
+        if(action=="console" && admin && (host || view.ConsoleHelp))
+            return "console|/rvs help     /rvs menu     /rvs pair|"+string.Join("|",HostActions.Where(x=>x.Syntax!="admin reload").Select(x=>"/rvs "+x.Syntax));
         if(action is "list" or "detail")
         {
             if(!int.TryParse(arg,out int page) || page<0 || page>100000)return "error|Retry";
@@ -189,8 +209,7 @@ public sealed partial class RoverSecurity
         {
             view.Selected=entry;
             view.SelectedId=id;
-            var online=viewers.Keys.Where(x=>x.Authenticated && IdentityProof(x,id)!=null && OwnerProof(x,id)==null)
-                .GroupBy(x=>x.PlayerName).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.First());
+            var online=EligiblePilots(id);
             var names=(entry.Pilots?.Keys.AsEnumerable()??Enumerable.Empty<string>())
                 .OrderBy(n=>n).Concat(online.Keys.Where(n=>entry.Pilots?.ContainsKey(n)!=true).OrderBy(n=>n))
                 .Skip(int.Parse(arg)*PageSize).Take(PageSize+1).ToArray();
@@ -207,6 +226,7 @@ public sealed partial class RoverSecurity
             return VesselPin.Valid(pin)?"pin|"+pin:"error|PIN unavailable";
         }
         view.Selected=null;
+        if(host && action=="clear")return ClearProtection(id)?"ok":"error|Retry";
         if(action is "allow" or "revoke" or "recover")
         {
             string name=Decode(arg);

@@ -1,4 +1,10 @@
-# Validation for 0.12.1
+# Validation for 0.12.2
+
+Two secondary Retooled clients with the GUI connected to one isolated LMP server. Scripted actions exercised the panel handlers. Screenshots verified the initial layout. The host paired at the Space Center. The second client could not reuse the code. Grant, reference access, revoke, mismatched passwords, password creation, shared login and disabling access were exercised. The host saw the active vessel's owner and matching PIN, then removed protection while the other client retained control. No public chat messages appeared in the server log.
+
+The interactive terminal accepted menu selection, invalid input, cancellation and empty lists. Separate isolated checks covered host persistence, rejection of a different device, stale player and vessel selections, guided recovery, administrator role boundaries and the direct override requirement for full GUIDs. Both secondary clients were restored. The final panel background and command separators were adjusted after visual inspection and were not recaptured in game.
+
+## Previous validation for 0.12.1
 
 An isolated LMP 0.29.2 server accepted initial setup and password changes using the hidden terminal prompt. Invalid length, mismatch and Escape preserved the saved verifier. The test values appeared in neither captured output nor the server logs. A fresh plugin instance loaded the terminal-created key, rejected the old login, accepted the new login and preserved active access after an empty import attempt. The full 40-group regression suite passed. This patch did not require a new game flight.
 

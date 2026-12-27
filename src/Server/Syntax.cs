@@ -9,8 +9,8 @@ public sealed partial class RoverSecurity
     {
         "!vessels"=>("!vessels [PAGE]","Permissions",0,1),
         "!pilots"=>("!pilots ID [PAGE]","Trusted pilots",1,2),
-        "!allow"=>("!allow ID PLAYER","Allow",2,64),
-        "!revoke"=>("!revoke ID PLAYER","Revoke",2,64),
+        "!allow"=>("!allow ID PLAYER","Allow",1,64),
+        "!revoke"=>("!revoke ID PLAYER","Revoke",1,64),
         "!status"=>("!status","Status",0,0),
         "!lock"=>("!lock [PIN]","Set PIN",0,1),
         "!unlock"=>("!unlock PIN","Unlock",1,1),
@@ -35,11 +35,17 @@ public sealed partial class RoverSecurity
             "!pinhelp"=>"!pinhelp unlock",
             _=>spec.purpose
         };
+        if(cmd is "!pilots" or "!allow" or "!revoke")
+        {
+            Reply(c,reason??spec.purpose,"• !vessels •","Usage",spec.usage);
+            return;
+        }
         if(reason==null && cmd is ("!resetpin" or "!makepublic"))
         {
             Reply(c,spec.purpose,"•","Usage",spec.usage,"• !vessels •",cmd,"ID confirm");
             return;
         }
+        if(cmd=="!unlock")detail=Local(c,detail)+" • "+Local(c,"Never send digits alone.");
         if(cmd=="!drive")detail="ID = 8–32 (0–9, A–F) • "+Local(c,detail)+" • !status • !unlock PIN";
         if(cmd=="!lock" || cmd=="!resetpin")
         {

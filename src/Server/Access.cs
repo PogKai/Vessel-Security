@@ -168,6 +168,11 @@ public sealed partial class RoverSecurity
             else PermissionChat(c,args);
             return;
         }
+        if(args.Length==1 && args[0] is ("!allow" or "!revoke" or "!pilots"))
+        {
+            PermissionChat(c,new[]{"!vessels"});
+            return;
+        }
         if(!ValidateChat(c,args))return;
         string cmd=args[0];
         if(cmd=="!language"){SetLanguage(c,args);return;}

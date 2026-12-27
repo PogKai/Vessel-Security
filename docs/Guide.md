@@ -1,4 +1,4 @@
-# Retooled Vessel Security 0.12.1 • LunaMultiplayer 0.29.2
+# Retooled Vessel Security 0.12.2 • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
 
@@ -25,7 +25,7 @@ In LMP chat, type `!language` to see the choices. Use `!language fr` for French,
 | cs | Čeština | ru | Русский |
 | ja | 日本語 | zh | 简体中文 |
 
-Each DLL contains its own translations. This package includes server and overlay 0.12.1. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
+Each DLL contains its own translations. This package includes server and overlay 0.12.2. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
 
 ## Private command help
 
@@ -64,13 +64,13 @@ Open **LMP → Vessel Security → Permissions** to select a protected vessel yo
 | Chat command | Purpose |
 | --- | --- |
 | `!vessels [PAGE]` | List your vessels and short IDs, five per page starting at 1. |
-| `!pilots ID [PAGE]` | List trusted pilots for one vessel. |
+| `!pilots ID [PAGE]` | List trusted pilots and eligible online players for one vessel. |
 | `!allow ID Player Name` | Trust one connected player using their exact name, including spaces. |
 | `!revoke ID Player Name` | Remove trust even while the player is offline. |
 | `!resetpin ID confirm` | Generate a private replacement for a parked vessel. Trusted pilots keep access. |
 | `!makepublic ID confirm` | Remove protection and trusted pilots from a parked vessel. |
 
-Use at least eight unique leading ID characters without hyphens. For duplicate short IDs, use the full ID from Permissions or contact the host. A separated vessel inherits the owner and PIN. Assign trusted pilots separately.
+Start with `!pilots`, `!allow` or `!revoke` for a private list of your craft. Add just the ID for a preview of eligible and trusted players. Include the exact name to change access. Use the next-page command in the reply for longer lists. The server supplies a longer ID when the first eight characters collide. A separated vessel inherits the owner and PIN. Assign trusted pilots separately.
 
 ## Optional overlay
 
@@ -113,14 +113,42 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 - RVS declines merges between two protected vessels. When the protected target is still selected in spectator mode, RVS sends the saved vessel back to the affected player to correct a local join. Arrange for one owner to remove protection before docking them. A guest cannot authorize recovery, deletion or removal of protection.
 - RVS retires locks after a confirmed removal and a grace period. It also checks for vessels seen by the server that subsequently disappear from memory and disk. A lock missing from the universe at startup is kept for host review. Use `/rvs list` and the full GUID to clear a verified orphan.
 
-## Host installation and console
+## Host setup and in-game controls
 
 1. Stop the LMP server and back up its universe. Extract the package to a temporary directory. Copy **Server/Plugins/RVS.dll** to **Plugins/RVS.dll** beside the server's other plugins. Keep only one copy. Do not put the client in the server Plugins folder.
 2. Start the server and check for **RVS ready** and no storage or identity errors before admitting players. Stop it for backups. Preserve the whole universe, including **Universe/RVS/locks.json** and **Universe/RVS/identity.key** together. The server creates the key on first startup. Keep it private.
 3. Allow RetooledSecurity.dll as optional if using strict LMP mod control. Players can stay on standard LMP. Share the client-only zip with anyone who wants the overlay. Never share the server database or an existing local Keys directory.
 
+### Pair the host once
+
+1. Install the optional panel on the host computer. Use matching 0.12.2 server and client files for the Host screen.
+2. On startup, an unpaired server prints **RVS private single-use host code** in the terminal. Keep this code and any terminal recordings private. The person redeeming it gets full RVS host access.
+3. Connect to that server. Open **LMP → Vessel Security → Host** and enter the code. The server remembers your exact LMP name and device in **Universe/RVS/host.key** alongside **identity.key**. You can close and reopen Host at any time. The paired identity remains authorized across restarts.
+4. For a new name or device, run `/rvs pair` in the server terminal. Enter the replacement code from the new identity. The previous identity keeps its host rights until the replacement code is redeemed. Only one identity can hold this role. Pairing codes are single-use and expire on server restart or replacement.
+
+### Host screen
+
+| Control | Effect |
+| --- | --- |
+| **Grant admin** | Give the selected connected player vessel management and access to protected PINs. |
+| **Admin + help** | Grant the same rights plus a read-only terminal command reference. This does not pair another host. |
+| **Revoke** | End the selected admin session. Rotate the shared password too if the player knows it. |
+| **Admin password** | Enter a new 16–128 character printable ASCII password twice. Avoid leading or trailing spaces. Saving signs out delegated admins. The host stays paired. |
+| **Disable** | End delegated sessions and remove shared login. You can still grant individual sessions. |
+| **Import** | Appears only when an existing admin.txt is waiting to be imported. |
+| **Vessels** | Inspect owners, pilots, protection and PINs. Assign trusted pilots or transfer a parked lock. The host can also make an occupied vessel public without taking control from its pilot. |
+| **Help** | Read role guidance and open the terminal reference. |
+
+Use **Refresh** to update the roster. Active admins appear first. RVS host rights are independent of LMP server moderation. Never use the LMP server password as the shared vessel password.
+
+### Terminal fallback
+
+If the GUI is unavailable, run `/rvs menu` and select a numbered action. Omit the player name on grant, host or revoke, or omit the target on recover or makepublic, to start a picker. Check the selection before confirming. Escape cancels. Direct commands with complete arguments apply immediately. Use full GUIDs for direct overrides. Redirected consoles use the direct commands.
+
 | Host console command | Purpose |
 | --- | --- |
+| `/rvs pair` | Issue a replacement single-use host pairing code. |
+| `/rvs menu` | Open the numbered terminal menu. |
 | `/rvs help` | Show host command syntax in the server console. |
 | `/rvs admin grant Player Name` | Give a connected player a vessel admin session. No shared password required. |
 | `/rvs admin host Player Name` | Grant the same session plus a read-only **Server console** button in Admin → Help. This does not run commands. |
@@ -137,7 +165,7 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 
 Use **grant** for occasional help. Check the exact connected name first. Reserve **host** for people who already have terminal access. Type `/rvs help` or `/rvs admin help` directly in the server terminal for syntax and setup. The terminal reference is in English. RVS roles apply only to vessel management. They do not give LMP server permissions.
 
-### Set or change the shared password
+### Set or change the shared password from the terminal
 
 Shared login starts disabled. Existing passwords continue to work after an upgrade.
 
@@ -150,7 +178,7 @@ For a server with redirected input or output, use the optional file import. Plac
 
 Open **LMP → Vessel Security → Admin** with the optional panel, then sign in if prompted. The server checks the session for each request. **Help** shows admin tips. **Log out** ends access. Closing the window leaves the session available until disconnect or 15 minutes of inactivity. An appointment ends with that session. Someone with the shared password can sign in again.
 
-Admins can inspect all protected vessels and piloted public craft. **Show PIN** reveals a protected PIN for up to 30 seconds. The owner and current pilot can differ. Public craft have no RVS owner or PIN. Older identity locks gain these details when the owner reconnects with the original name and device. Older credentials may require migration or a reset. Seeing a PIN does not displace a pilot. Admins can manage trusted pilots during flight. Transfer and removal in the admin panel require a parked craft. Transfer clears trust, binds the vessel to the recipient and privately sends them a fresh PIN.
+Admins can inspect all protected vessels and piloted public craft. **Show PIN** reveals a protected PIN for up to 30 seconds. The owner and current pilot can differ. Public craft have no RVS owner or PIN. Older identity locks gain these details when the owner reconnects with the original name and device. Older credentials may require migration or a reset. Seeing a PIN does not displace a pilot. Admins can manage trusted pilots during flight. Transfer and removal in the delegated admin panel require a parked craft. The paired Host screen retains the master removal override. Transfer clears trust, binds the vessel to the recipient and privately sends them a fresh PIN.
 
 Console commands are host-only. There is no master PIN or username exemption. If the server key is missing while identity locks exist, RVS keeps the locks and guest PIN access, but disables automatic ownership and new locks. Restore the matching server key and restart. The host can still clear a lock.
 

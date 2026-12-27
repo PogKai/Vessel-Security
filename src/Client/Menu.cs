@@ -87,6 +87,7 @@ namespace Retooled.Security
                 if(GUILayout.Button(T("Admin"),GUILayout.Height(26)))Instance.OpenManagement(true);
                 if(GUILayout.Button(new GUIContent("?",T("Help")),GUILayout.Width(27),GUILayout.Height(26)))Instance.PlayerHelp();
                 GUILayout.EndHorizontal();
+                if(GUILayout.Button(T("Host"),GUILayout.Height(26)))Instance.OpenHost();
             }
             if(!inFlight && expanded)
             {

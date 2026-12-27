@@ -19,7 +19,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.12.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.2.0")]
 
 public sealed partial class RoverSecurity : LmpPlugin
 {
@@ -63,6 +63,7 @@ public sealed partial class RoverSecurity : LmpPlugin
                 return;
             }
             LoadAdmin(true);
+            LoadHost();
             ready=true;
             var command=new CommandDefinition("rvs",Admin,"Vessel Security host commands. Type /rvs help.");
             CommandHandler.Commands.AddOrUpdate("rvs",command,(_,old)=>old.Func.Target is RoverSecurity ? command : old);
@@ -74,12 +75,17 @@ public sealed partial class RoverSecurity : LmpPlugin
     {
         var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
         if(args.Length>0)args[0]=args[0].ToLowerInvariant();
-        if(args.Length>=2 && args[0]=="admin" && args[1].Equals("password",StringComparison.OrdinalIgnoreCase))
+        if(args.Length>=2 && args[0]=="admin")args[1]=args[1].ToLowerInvariant();
+        if(args.Length>=2 && args[0]=="admin" && args[1]=="password")
         {
             if(args.Length==2)return PromptAdminPassword();
             Console.WriteLine("Use /rvs admin password alone. LMP logs command arguments. Wait for the hidden prompt.");
             return false;
         }
+        if(args.Length==1 && args[0] is ("menu" or "recover" or "makepublic" or "clear") ||
+           args.Length==2 && (args[0]=="recover" && !HelpToken(args[1]) ||
+           args[0]=="admin" && args[1] is ("grant" or "host" or "revoke")))
+            return GuidedCommand(args);
         lock(gate)
         {
             if(!ready) return false;
@@ -88,6 +94,7 @@ public sealed partial class RoverSecurity : LmpPlugin
                 HostHelp();
                 return true;
             }
+            if(args.Length==1 && args[0]=="pair"){IssuePairCode();return true;}
             if(args[0]=="admin")
             {
                 if(args.Length==2 && args[1] is "reload" or "disable")return ConfigureAdmin(args[1]);
@@ -106,14 +113,10 @@ public sealed partial class RoverSecurity : LmpPlugin
                 return Recover(recoverId,string.Join(" ",args.Skip(2)));
             if(args.Length!=2 || args[0] is not ("clear" or "makepublic") || !Guid.TryParse(args[1],out var id) || !parked.ContainsKey(id))
             {
-                Console.WriteLine("RVS command or vessel not found. Type /rvs help.");
+                Console.WriteLine("Use /rvs menu to choose a vessel or /rvs list for the full GUID.");
                 return false;
             }
-            Save(id,null);
-            drivers.Remove(id);
-            ReleaseGuard(id);
-            Console.WriteLine($"RVS {DateTime.UtcNow:O} ADMIN cleared protection for {id}");
-            return true;
+            return ClearProtection(id);
         }
     }
 
@@ -192,6 +195,7 @@ public sealed partial class RoverSecurity : LmpPlugin
         public Entry Selected;
         public Guid SelectedId;
         public Dictionary<string,ClientStructure> Choices;
+        public Dictionary<string,ClientStructure> Staff;
         public Boarding Board;
         public Departure Departing;
         public Guid LastEva,SavedEva;

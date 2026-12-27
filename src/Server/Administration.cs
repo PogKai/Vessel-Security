@@ -10,19 +10,12 @@ public sealed partial class RoverSecurity
 {
     static void HostHelp()
     {
-        Console.WriteLine("RVS  |  Host console");
-        Console.WriteLine("  /rvs help                         Show this guide.");
-        Console.WriteLine("  /rvs list                         Find vessel names and full GUIDs.");
-        Console.WriteLine("  /rvs recover GUID Player Name     Assign a parked ship to an online player. Resets PIN and trust.");
-        Console.WriteLine("  /rvs makepublic GUID              Remove the lock. The seated pilot keeps control.");
-        Console.WriteLine("  /rvs admin grant Player Name      Appoint one connected player for this session, no password needed.");
-        Console.WriteLine("  /rvs admin host Player Name       Grant admin plus the read-only console reference in Help.");
-        Console.WriteLine("  /rvs admin revoke Player Name     End their current session. Rotate a known shared password too.");
-        Console.WriteLine("  /rvs admin list                   Show current vessel admins.");
-        Console.WriteLine("  /rvs admin password               Set or change the shared password at a hidden prompt.");
-        Console.WriteLine("  /rvs admin reload                 Optional file import for non-interactive servers.");
-        Console.WriteLine("  /rvs admin disable                End shared management and remove the stored admin key.");
-        Console.WriteLine("Use the full GUID from /rvs list and the exact LMP player name, including spaces.");
+        Console.WriteLine("RVS  |  Host console   /rvs help");
+        Console.WriteLine("  /rvs pair                         Issue a new one-time host code. Pairing replaces the previous host.");
+        Console.WriteLine("  /rvs menu                         Choose an action, vessel or player by number.");
+        foreach(var item in HostActions)Console.WriteLine("  "+("/rvs "+item.Syntax).PadRight(34)+item.Description);
+        Console.WriteLine("Use the full GUID for direct overrides or omit the target for a guided selection.");
+        Console.WriteLine("Player names are exact, including spaces. Use /rvs help to repeat these instructions.");
         Console.WriteLine("Run /rvs admin password alone. LMP logs command lines. Wait for each hidden prompt.");
         Console.WriteLine("Use 16-128 printable ASCII characters. Saving ends existing admin sessions.");
         Console.WriteLine("For redirected input only, put the password in Universe/RVS/admin.txt and use /rvs admin reload.");
@@ -36,13 +29,13 @@ public sealed partial class RoverSecurity
         if(args.Length==2 && args[1]=="list")
         {
             var names=viewers.Where(x=>x.Key.Authenticated && x.Value.AdminUntil>DateTime.UtcNow).Select(x=>x.Key.PlayerName);
-            Console.WriteLine("RVS active admins: "+string.Join(", ",names));
+            Console.WriteLine("RVS active admins: "+string.Join(", ",names.DefaultIfEmpty("none")));
             return true;
         }
         if(args.Length<3 || args[1] is not ("grant" or "host" or "revoke")){HostHelp();return false;}
         string name=string.Join(" ",args.Skip(2));
         var matches=viewers.Where(x=>x.Key.Authenticated && x.Key.PlayerName==name).Take(2).ToArray();
-        if(matches.Length!=1){Console.WriteLine("RVS needs one connected player with that exact name.");return false;}
+        if(matches.Length!=1){Console.WriteLine("RVS needs one connected player with that exact name. Omit the name to choose from a list.");return false;}
         var view=matches[0].Value;
         view.Challenge=null;
         view.Selected=null;
@@ -115,25 +108,29 @@ public sealed partial class RoverSecurity
         return salt.Concat(key).ToArray();
     }
 
-    static string ReadHidden(string label)
+    static string ReadPrompt(string label,bool hidden=false)
     {
-        Console.WriteLine(label+" (hidden, Enter to submit, Esc to cancel)");
+        Console.WriteLine(label+(hidden?" (hidden, Enter to submit, Esc to cancel)":" (number then Enter, Esc to cancel)"));
         var value=new StringBuilder(128);
         int excess=0;
         while(true)
         {
             var key=Console.ReadKey(true);
-            if(key.Key==ConsoleKey.Escape)return null;
-            if(key.Key==ConsoleKey.Enter)return excess==0?value.ToString():"";
+            if(key.Key==ConsoleKey.Escape){Console.WriteLine();return null;}
+            if(key.Key==ConsoleKey.Enter){Console.WriteLine();return excess==0?value.ToString():"";}
             if(key.Key==ConsoleKey.Backspace)
             {
                 if(excess>0)excess--;
-                else if(value.Length>0)value.Length--;
+                else if(value.Length>0){value.Length--;if(!hidden)Console.Write("\b \b");}
             }
             else if(key.KeyChar!='\0')
             {
                 if(value.Length==128)excess++;
-                else value.Append(key.KeyChar);
+                else
+                {
+                    value.Append(key.KeyChar);
+                    if(!hidden)Console.Write(char.IsDigit(key.KeyChar)?key.KeyChar:'?');
+                }
             }
         }
     }
@@ -150,13 +147,13 @@ public sealed partial class RoverSecurity
             }
             Console.WriteLine("RVS: use 16-128 printable ASCII characters without leading or trailing spaces.");
             Console.WriteLine("Saving signs out all vessel admins. Wait for each prompt.");
-            var secret=ReadHidden("New admin password");
+            var secret=ReadPrompt("New admin password",true);
             if(secret!=null && !ValidPassword(secret))
             {
                 Console.WriteLine("Invalid password. No changes. Retry with /rvs admin password.");
                 return false;
             }
-            var confirmation=secret==null?null:ReadHidden("Confirm admin password");
+            var confirmation=secret==null?null:ReadPrompt("Confirm admin password",true);
             if(confirmation==null || confirmation!=secret)
             {
                 Console.WriteLine(confirmation==null?"Cancelled. No changes.":"Passwords do not match. No changes. Retry with /rvs admin password.");
@@ -166,15 +163,7 @@ public sealed partial class RoverSecurity
             lock(gate)
             {
                 if(!ready)return false;
-                if(File.Exists(Path.ChangeExtension(AdminPath,"txt")))
-                {
-                    Console.WriteLine("Pending admin.txt found. Move it aside before changing the password. No changes.");
-                    return false;
-                }
-                WriteAtomic(AdminPath,record);
-                EndAdminSessions();
-                adminSalt=record[..16];
-                adminKey=record[16..];
+                if(!SavePassword(record))return false;
             }
             Console.WriteLine("RVS admin password saved. Previous sessions ended. Sign in through LMP > Vessel Security > Admin.");
             return true;
@@ -184,6 +173,20 @@ public sealed partial class RoverSecurity
             Console.WriteLine("RVS could not complete password setup. Check the interactive terminal and Universe/RVS permissions.");
             return false;
         }
+    }
+
+    bool SavePassword(byte[] record)
+    {
+        if(File.Exists(Path.ChangeExtension(AdminPath,"txt")))
+        {
+            Console.WriteLine("Pending admin.txt found. Move it aside before changing the password. No changes.");
+            return false;
+        }
+        WriteAtomic(AdminPath,record);
+        EndAdminSessions();
+        adminSalt=record[..16];
+        adminKey=record[16..];
+        return true;
     }
 
     bool LoadAdmin(bool startup)

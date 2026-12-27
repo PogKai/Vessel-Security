@@ -43,7 +43,9 @@ namespace Retooled.Security
 
         void CloseManagement()
         {
-            consoleHelp=false;
+            hosting=settingPassword=consoleHelp=false;
+            repeat="";
+            staffPage=0;
             showing=false;
             expanded=false;
             owner=pilot=parent="";
@@ -90,14 +92,14 @@ namespace Retooled.Security
             action=operation;
             sent=Time.realtimeSinceStartup;
             confirm=pin=notice="";
-            var payload=string.Join("|",pending,operation,admin?"admin":"own",target,arg);
+            var payload=string.Join("|",pending,operation,hosting?"host":admin?"admin":"own",target,arg);
             try{LmpClient.Base.System<ModApiSystem>.Singleton.SendModMessage(VesselPin.Management,Encoding.ASCII.GetBytes(payload),false);}
             catch(Exception){Error("Offline");}
         }
 
         void Error(string message)
         {
-            pending=password=confirm=pin="";
+            pending=repeat=password=confirm=pin="";
             mode="error";
             notice=message;
         }
@@ -140,7 +142,8 @@ namespace Retooled.Security
                 var result=proof;
                 proof=null;
                 if(result.IsFaulted)Error("Login failed");
-                else Request("login",result.Result);
+                else Request(settingPassword?"password":"login",result.Result);
+                settingPassword=false;
             }
             while(inbox.TryDequeue(out var text))
             {
@@ -152,7 +155,7 @@ namespace Retooled.Security
             }
             if(pending!="" && Time.realtimeSinceStartup-sent>8)Error("Check your connection and the server's RVS plugin.");
             if(pin!="" && Time.realtimeSinceStartup>=expiry){pin="";if(mode=="pin")Refresh();}
-            bool typing=showing && mode=="challenge";
+            bool typing=showing && (mode=="challenge" || mode=="pair" || mode=="password");
             if(typing!=input)
             {
                 input=typing;
@@ -166,6 +169,20 @@ namespace Retooled.Security
             mode=f[1];
             switch(mode)
             {
+                case "pair" when hosting:
+                    authenticated=false;
+                    password=repeat=pin=owner=pilot=parent=target=title="";
+                    rows=Array.Empty<string>();
+                    return;
+                case "staff" when hosting && f.Length>=5 && f.Length<=10:
+                    authenticated=true;
+                    more=f[2]=="1";
+                    shared=f[3]=="1";
+                    importReady=f[4]=="1";
+                    rows=new string[f.Length-5];
+                    Array.Copy(f,5,rows,0,rows.Length);
+                    rows=Array.FindAll(rows,x=>x!="");
+                    return;
                 case "tips" when admin && authenticated:
                     consoleHelp=f.Length==3 && f[2]=="host";
                     return;
@@ -200,6 +217,13 @@ namespace Retooled.Security
                     return;
                 case "ok":
                     if(action=="logout"){CloseManagement();return;}
+                    if(hosting && action!="clear" && action!="allow" && action!="revoke" && action!="recover")
+                    {
+                        bool paired=action=="pair";
+                        Staff();
+                        if(!paired)notice="Saved";
+                        return;
+                    }
                     bool signedIn=action=="login";
                     if(action=="clear" || signedIn){page=fleetPage=0;target=title=owner=pilot=parent="";}
                     Refresh();
@@ -215,7 +239,7 @@ namespace Retooled.Security
         void OnGUI()
         {
             if(!showing)return;
-            int height=mode=="help" || mode=="tips" || mode=="console"?385:mode=="detail"?(isPublic?220:476):mode=="list"?324:204;
+            int height=mode=="staff"?430:mode=="password"?312:mode=="pair"?232:mode=="help" || mode=="tips" || mode=="console"?385:mode=="detail"?(isPublic?220:476):mode=="list"?324:204;
             if(bounds.width==0)bounds=new Rect((Screen.width-Width)/2,Screen.height/2-180,Width,height);
             bounds.height=height;
             bounds.x=Mathf.Clamp(bounds.x,0,Mathf.Max(0,Screen.width-Width));
@@ -224,7 +248,7 @@ namespace Retooled.Security
             try
             {
                 GUI.skin=LmpLook.Current;
-                bounds=GUI.Window(Id,bounds,DrawManagement,"LMP - "+T(mode=="help"?"Help":admin?"Admin":"Permissions"));
+                bounds=GUI.Window(Id,bounds,DrawManagement,"LMP - "+T(mode=="help"?"Help":hosting?"Host":admin?"Admin":"Permissions"));
             }
             finally{GUI.skin=skin;}
         }
@@ -248,6 +272,7 @@ namespace Retooled.Security
             confirm=operation;choice=arg;who=name;
         }
         string Prompt()=>confirm=="reset"?"Generate a replacement PIN? The current PIN will stop working.":
+            confirm=="clear" && hosting && occupied?"Make public":
             confirm=="clear"?"Remove protection? Anyone can take control after you leave.":
             confirm=="recover"?"Transfer ownership":"Revoke";
 
@@ -258,18 +283,18 @@ namespace Retooled.Security
                 Label(16,29,410,T("Server console"));
                 for(int i=0;i<rows.Length;i++)Label(16,57+26*i,410,rows[i]);
                 if(Button(16,335,193,T("Back")))Request("tips","");
-                if(Button(225,335,205,T("Log out")))Request("logout","");
+                if(Button(225,335,205,T(hosting?"Close":"Log out"))){if(hosting)CloseManagement();else Request("logout","");}
                 return;
             }
             if(mode=="tips")
             {
-                Label(16,33,410,T("Admin")+"  /  "+T("Help"));
+                Label(16,33,205,T(hosting?"Host":"Admin")+"  /  "+T("Help"));
                 if(consoleHelp && Button(220,33,210,T("Server console"))){Request("console","");return;}
                 Label(16,70,410,T("Admins can see the owner, pilot and PIN. Showing a PIN does not grant control."),76);
                 Label(16,150,410,T("Transfer only parked vessels to an online player. This replaces the PIN and clears trusted pilots."),76);
-                Label(16,231,410,T("Log out when finished. Admin access expires after 15 minutes of inactivity."),72);
-                if(Button(16,335,193,T("Back")))Refresh();
-                if(Button(225,335,205,T("Log out")))Request("logout","");
+                Label(16,231,410,T(hosting?"Admin + help grants admin access and the command reference only.":"Log out when finished. Admin access expires after 15 minutes of inactivity."),72);
+                if(Button(16,335,193,T("Back"))){if(hosting)Staff();else Refresh();}
+                if(Button(225,335,205,T(hosting?"Close":"Log out"))){if(hosting)CloseManagement();else Request("logout","");}
                 return;
             }
             Label(16,32,412,T("Set a four-digit PIN in flight while you control the vessel. It locks when you leave."),55);
@@ -279,13 +304,18 @@ namespace Retooled.Security
             Label(16,178,412,"!status     "+T("Status")+"     •     !pinhelp     "+T("Help"));
             Label(16,209,412,T("Permissions")+"     •     !vessels     •     !pilots ID");
             Label(16,238,412,"!allow ID PLAYER     •     !revoke ID PLAYER");
-            Label(16,269,412,T("Never send digits alone.")+" "+T("Save privately. Share only the PIN."),56);
-            if(Button(16,335,193,T("Close")))CloseManagement();
-            if(Button(225,335,205,T("Permissions")))OpenManagement(false);
+            Label(16,266,412,"!resetpin ID confirm     •     !makepublic ID confirm");
+            Label(16,294,412,T("Never send digits alone.")+" "+T("Save privately. Share only the PIN."),48);
+            if(Button(16,348,193,T("Close")))CloseManagement();
+            if(Button(225,348,205,T("Permissions")))OpenManagement(false);
         }
 
         void DrawManagement(int unused)
         {
+            var tint=GUI.color;
+            GUI.color=new Color(0.15f,0.15f,0.18f,0.96f);
+            GUI.DrawTexture(new Rect(3,27,Width-6,bounds.height-30),Texture2D.whiteTexture);
+            GUI.color=tint;
             if(LmpLook.Close(Width)){CloseManagement();return;}
             GUI.DragWindow(new Rect(0,0,Width-30,25));
             if(pending!="" || proof!=null){Label(16,48,410,T("Checking..."));return;}
@@ -294,6 +324,7 @@ namespace Retooled.Security
                 DrawHelp();
                 return;
             }
+            if(hosting && DrawHost())return;
             if(mode=="challenge")
             {
                 Label(16,36,412,T("Admin password"));
@@ -306,7 +337,7 @@ namespace Retooled.Security
             {
                 Label(16,40,410,mode=="pin"?T("New PIN")+"   "+pin+"\n"+T("Save privately. Share only the PIN."):T(notice),68);
                 if(Button(16,134,200,T("Close")))CloseManagement();
-                else if(Button(225,134,203,T(mode=="pin"?"Continue":"Retry")))OpenManagement(admin);
+                else if(Button(225,134,203,T(mode=="pin"?"Continue":"Retry"))){if(hosting)OpenHost();else OpenManagement(admin);}
                 return;
             }
             bool detail=mode=="detail";
@@ -316,10 +347,12 @@ namespace Retooled.Security
                 if(admin)Request("tips","");else PlayerHelp();
                 return;
             }
-            if(admin && authenticated && Button(308,32,122,T("Log out"))){Request("logout","");return;}
+            if(hosting && Button(308,32,122,T("Host"))){Staff();return;}
+            if(admin && !hosting && authenticated && Button(308,32,122,T("Log out"))){Request("logout","");return;}
             if(confirm!="")
             {
                 Label(16,74,410,T(Prompt())+(who==""?"":"  "+who),58);
+                if(confirm=="clear" && hosting && occupied)Label(16,138,410,T("In use")+"   •   "+T("Pilot")+"   "+pilot);
                 if(confirm=="recover")Label(16,138,410,T("Reset PIN")+" • "+T("Revoke")+" "+T("Trusted pilots"));
                 if(Button(16,182,200,T("Cancel")))confirm="";
                 if(Button(225,182,203,T("Confirm"),true))Request(confirm,choice);
@@ -387,7 +420,7 @@ namespace Retooled.Security
             if(page>0 && Button(260,y,46,"‹")){page--;if(!detail)fleetPage=page;Refresh();return;}
             Label(317,y,50,(page+1).ToString());
             if(more && Button(381,y,50,"›")){page++;if(!detail)fleetPage=page;Refresh();return;}
-            if(detail && !occupied)
+            if(detail && (!occupied || hosting))
             {
                 if(!admin && Button(14,395,201,T("Reset PIN")))Ask("reset");
                 if(Button(222,395,209,T("Make public"),true))Ask("clear");

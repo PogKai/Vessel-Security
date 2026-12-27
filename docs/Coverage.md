@@ -1,4 +1,4 @@
-# Vessel Security 0.12.1 · Acceptance map
+# Vessel Security 0.12.2 · Acceptance map
 
 ```mermaid
 mindmap
@@ -79,6 +79,11 @@ mindmap
         Give private syntax help before checking flight status
         Never echo a supplied PIN or key in an error
     Host
+      Pair once with the server code and remember name and device
+      Set or disable shared login from the Host window
+      Give or revoke admin and reference access
+      Clear protection without taking over an occupied vessel
+      Offer numbered terminal fallback with cancellation
       Appoint or revoke a connected admin
       Offer terminal help and optionally a read-only reference
       Set or change the password at a hidden terminal prompt
