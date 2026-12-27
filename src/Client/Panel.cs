@@ -125,7 +125,7 @@ namespace VesselSecurity
                 polling=action=="status";
                 pending=Guid.NewGuid().ToString("N");
                 sent=Time.realtimeSinceStartup;
-                // A periodic refresh must never contain digits typed so far.
+                // Keep typed digits out of status requests.
                 var code=action=="drive" || ((action=="arm" || action=="rotate") && setup!="")?digits:"";
                 if((code!="" || action=="drive") && !VesselPin.Valid(code)){pending="";return;}
                 string payload=action=="status"?"lang="+Words.Codes[ClientLanguage.Current]:code;

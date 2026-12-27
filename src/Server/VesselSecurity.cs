@@ -165,7 +165,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         MessageQueuer.SendToClient<ChatSrvMsg>(c,data);
     }
 
-    // LMP retains only one control lock per name. Give each parked craft its own holder.
+    // Each parked craft needs a unique LMP lock holder.
     void Reserve(Guid id)
     {
         var owner=LockSystem.LockQuery.GetControlLockOwner(id);
@@ -254,7 +254,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
         }
     }
 
-    // LMP 0.29.2 sends "Spectating <control holder>". Its spectator lock alone has no vessel ID.
+    // LMP identifies the spectated holder in the status text.
     Guid Watching(ClientStructure c,out bool occupied)
     {
         occupied=false;

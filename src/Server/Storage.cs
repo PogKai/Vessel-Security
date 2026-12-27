@@ -134,7 +134,7 @@ public sealed partial class VesselSecurityPlugin
     {
         if(hot.TryGetValue(id,out var cached) && ReferenceEquals(cached.Record,entry))
             return CryptographicOperations.FixedTimeEquals(cached.Tag,Tag(id,pin));
-        // The keyed prefilter only rejects. A cold grant still requires the stored PIN verifier.
+        // A prefilter match still requires PIN verification.
         if(entry.Screen!=null && identityKey!=null)
         {
             var probe=Screen(entry.Salt,pin);

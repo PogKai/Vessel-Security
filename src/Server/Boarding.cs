@@ -30,7 +30,7 @@ public sealed partial class VesselSecurityPlugin
         view.ReleasedUntil=DateTime.UtcNow.AddSeconds(3);
     }
 
-    // LMP can send Destroyed, Kerbal boarded vessel and Crew boarded in either order.
+    // LMP can report EVA removal before or after boarding.
     bool HoldDeparture(ClientStructure c,VesselRemoveMsgData remove)
     {
         var id=remove.VesselId;
