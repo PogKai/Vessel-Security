@@ -37,20 +37,28 @@ Park a rover on the Mun, log off and come back tomorrow. Give a friend permissio
 
 ## Install
 
-The **server plugin** enforces the same locks for everyone. The **in-game menu** comes with the mod. Players who join without installing it can use LMP chat.
+**Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-Extract **Vessel-Security-0.5.0.zip** to a temporary folder. Open the extracted folder. If you’re upgrading from RetooledSecurity, [remove the old DLL first](docs/Hosting.md#upgrading-to-vessel-security) and keep your Keys folder.
+1. Extract **Vessel-Security-0.5.0.zip** into a temporary folder.
+2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
+3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
+4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
 
-| Role | Open after extracting | Drag this folder | Drop it here |
-|---|---|---|---|
-| **Player** | `Players` | `GameData` | KSP folder containing `KSP_x64.exe` |
-| **Host** | `Hosts` | `Plugins` | LMP server folder containing the existing `Plugins` folder |
+| Role | Open | Copy | Destination |
+| --- | --- | --- | --- |
+| Player | `Players` | Drag `GameData` | KSP folder containing `KSP_x64.exe` |
+| Local host | `Hosts` | Drag `Plugins` | LMP folder containing `Server.exe` |
+| Remote host | `Hosts/Plugins` | Upload `VesselSecurity.Server.dll` | `Plugins` on the LMP server |
 
-**Merge folders and keep existing files.** Leave the outer `Players` and `Hosts` folders in the extracted ZIP directory. Drop into the parent folder to avoid `GameData/GameData` or `Plugins/Plugins`. If your file manager only offers to replace the entire folder, open both folders and copy the contents instead.
+**Merge folders.** Leave `Players` and `Hosts` behind. If prompted to replace an entire folder, cancel and copy its contents into the matching folder instead. Keep other mods and plugins intact.
 
-- **Players** — Close KSP first. Keep your existing LMP and compatible Harmony installation. Open **LMP → Vessel Security** in flight.
-- **Hosts** — Stop LMP and back up the entire universe first. Restart after copying and look for `Vessel Security ready`. If you also play, follow the player step on your gaming PC.
-- **Chat only** — Skip the download and send `!help` in LMP chat.
+### Check the installation
+
+- **Player** — Look for `GameData/VesselSecurity/Plugins/VesselSecurity.dll` under KSP. Keep LMP and compatible Harmony installed. Join a server running Vessel Security and open **LMP → Vessel Security** in flight.
+- **Host** — Look for `Plugins/VesselSecurity.Server.dll` under the server folder. Start LMP and check for **Vessel Security ready**. Run `/vs help` in the server terminal.
+- **Missing menu or startup message?** Check for an extra folder such as `GameData/GameData` or `Plugins/Plugins`.
+
+For the management menus, run `/vs password` in the server terminal. Choose **1** for the private host password. Run it again and choose **2** for the shared admin password. [Host setup](docs/Hosting.md#set-up-the-two-passwords)
 
 Tested with LunaMultiplayer 0.29.2 on Windows. [Upgrading an existing install](docs/Hosting.md#upgrading-to-vessel-security) · [Removing the mod](docs/Hosting.md#removing-vessel-security)
 

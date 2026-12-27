@@ -4,17 +4,20 @@
 
 ## Install the server plugin
 
-1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-0.5.0.zip` to a temporary folder and open it.
-2. Open `Hosts` and drag `Plugins` into the LMP server folder. Merge with the existing folder. If merging is unavailable, copy just `VesselSecurity.Server.dll` into the existing `Plugins` directory. Check that you have exactly one `Plugins/VesselSecurity.Server.dll`.
-3. Start LMP and check for **Vessel Security ready**. Resolve storage or identity warnings before players join.
-4. If you use strict mod control, allow the client DLL `VesselSecurity.dll` without requiring it. Players can join with standard LMP chat.
-5. Join as a player and send `!help`. Confirm that **[Vessel Security]** replies privately. By default, each connection also gets a welcome message shortly after its first authenticated LMP status update.
+1. Stop LMP and back up the **whole universe**. Extract `Vessel-Security-0.5.0.zip` to a temporary folder and open it. [Upgrading from an older version?](#upgrading-to-vessel-security)
+2. Install the plugin on the machine running LMP. Choose one method.
+   - **Local server** — Open `Hosts` and drag `Plugins` beside `Server.exe`. Merge folders. If merging is unavailable, copy only `VesselSecurity.Server.dll` into the existing `Plugins` directory.
+   - **Remote server** — Upload `Hosts/Plugins/VesselSecurity.Server.dll` to the server’s `Plugins` directory.
+3. Check that the server has exactly one `Plugins/VesselSecurity.Server.dll`.
+4. Start LMP, check for **Vessel Security ready** and run `/vs help` in the server terminal. Resolve storage or identity warnings before players join.
+5. If you use strict mod control, allow the client DLL `VesselSecurity.dll` without requiring it. Players can join with standard LMP chat.
+6. Join as a player and send `!help`. Confirm that **[Vessel Security]** replies privately. By default, each connection also gets a welcome message shortly after its first authenticated LMP status update.
 
 The server creates `Universe/RVS`. Keep it private. Send players the release ZIP only.
 
 ## Set up the two passwords
 
-1. In the interactive **server terminal**, type `/vs`. Choose **1. Passwords**, then **1** for the private host password. Wait for the hidden prompt. Enter the password twice. Use 16–128 printable ASCII characters with no spaces at either end.
+1. In the interactive **server terminal**, type `/vs password`. Choose **1** for the private host password. Wait for the hidden prompt. Enter the password twice. Use 16–128 printable ASCII characters with no spaces at either end.
 2. Type `/vs password` and choose **2** for the shared admin password. Choose a different password and share only this one. Keep the host and LMP server passwords private. Never put a password on a command line or in chat.
 3. Close KSP. From `Players`, merge `GameData` into your KSP directory. Open **LMP → Vessel Security → Admin**, enter the shared password and choose **Log in**. Only a signed-in admin sees **Host** at the bottom of the vessel list. Select it and enter the private host password to open host controls.
 4. If you forget a password, repeat its terminal command. No restart or manual file creation is needed. Vessel Security stores salted verifiers in **Universe/RVS/admin.key** and **Universe/RVS/host-password.key**. Upgrading keeps the existing shared password and vessel locks. Old host pairing records and individual appointments no longer authorize access.

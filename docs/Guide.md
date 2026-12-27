@@ -2,6 +2,10 @@
 
 [Getting started](README.md) · [Commands and examples](Commands.md) · [Hosting](Hosting.md) · [Troubleshooting](#troubleshooting)
 
+## Before you join
+
+For the in-game menu, follow the [install steps](README.md#install) on your gaming PC. If the host runs Vessel Security, you can also [join with LMP chat alone](#chat-access-without-the-mod).
+
 ## Protect your first vessel
 
 1. Take control of a public vessel. Each launch starts public, even if you used the same design before.

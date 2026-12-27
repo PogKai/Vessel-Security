@@ -1,6 +1,6 @@
 # Vessel Security commands
 
-[Start here](README.md) · [Flying](#fly-or-protect-the-selected-vessel) · [Trusted pilots](#manage-trusted-pilots) · [Owner controls](#owner-controls) · [Server terminal](#server-terminal)
+[Installation](README.md#install) · [Flying](#fly-or-protect-the-selected-vessel) · [Trusted pilots](#manage-trusted-pilots) · [Owner controls](#owner-controls) · [Server terminal](#server-terminal)
 
 **Players** use `!` in LMP chat. **Server operators** type [`/vs` commands](#server-terminal) in the server terminal. Admins and hosts sign in through the in-game menus. Never send a management password in chat.
 
@@ -101,6 +101,8 @@ Check `!vessels ID` first. For example, `!resetpin F64170E9 confirm` generates a
 `!changepin PIN` chooses a replacement. `!drive ID PIN` checks the ID against the selected craft. `!resume` and `!owner` resume control. For an older lock with a 24-character owner key, use `!resume KEY` once to migrate it.
 
 ## Server terminal
+
+[First-time password setup](README.md#admin-and-host-access) · [Backups and recovery](README.md#recovery-and-backups)
 
 Only someone with access to the **LMP server console** can use these commands. Type `/vs` for the numbered menu. Press Esc to cancel or enter `0` at a numbered choice.
 

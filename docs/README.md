@@ -8,25 +8,32 @@ Protect a vessel with a four-digit PIN or let a trusted pilot fly it without the
 
 ## Install
 
-Extract the ZIP first. Follow the steps for your role. If you host and play, do both.
+**Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
 
-**Joining through chat?** You can skip installation. See [Playing through chat](#playing-through-chat).
+1. Extract **Vessel-Security-0.5.0.zip** into a temporary folder.
+2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
+3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
+4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
 
-**Merge folders and keep existing files.** If you only see an option to replace the entire folder, cancel and copy the contents into the matching folder instead.
+| Role | Open | Copy | Destination |
+| --- | --- | --- | --- |
+| Player | `Players` | Drag `GameData` | KSP folder containing `KSP_x64.exe` |
+| Local host | `Hosts` | Drag `Plugins` | LMP folder containing `Server.exe` |
+| Remote host | `Hosts/Plugins` | Upload `VesselSecurity.Server.dll` | `Plugins` on the LMP server |
 
-**Upgrading from RetooledSecurity?** Close KSP and stop the server. Move the old DLLs out of their plugin folders before installing. Keep `PluginData/Keys` and `Universe/RVS` in place.
+**Merge folders.** Leave `Players` and `Hosts` behind. If prompted to replace an entire folder, cancel and copy its contents into the matching folder instead. Keep other mods and plugins intact.
 
-- Old client file — `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll`
-- Old server file — `Plugins/RVS.dll`
+### Check the installation
+
+- **Player** — Look for `GameData/VesselSecurity/Plugins/VesselSecurity.dll` under KSP. Keep LMP and compatible Harmony installed. Join a server running Vessel Security and open **LMP → Vessel Security** in flight.
+- **Host** — Look for `Plugins/VesselSecurity.Server.dll` under the server folder. Start LMP and check for **Vessel Security ready**. Run `/vs help` in the server terminal.
+- **Missing menu or startup message?** Check for an extra folder such as `GameData/GameData` or `Plugins/Plugins`.
+
+[Host passwords and recovery](#hosts) · [Chat commands](Commands.md#lmp-chat)
 
 ## Players
 
-1. Close KSP. Keep your existing LMP and compatible Harmony installation.
-2. Open `Players` and drop `GameData` beside `KSP_x64.exe`.
-3. Check the installed path — `GameData/VesselSecurity/Plugins/VesselSecurity.dll`.
-4. Join the server. While flying a public craft, open **LMP → Vessel Security**.
-
-Choose **Set PIN** and enter four digits twice, or choose **Generate random PIN**. The vessel locks when you leave. Each launch starts public, even if you reuse a design. In the editor, **Open on next flight** brings up the controls after launch.
+While flying a public craft, open **LMP → Vessel Security**. Choose **Set PIN** and enter four digits twice, or choose **Generate random PIN**. The vessel locks when you leave. Each launch starts public, even if you reuse a design. In the editor, **Open on next flight** brings up the controls after launch.
 
 ### Returning to a vessel
 
@@ -55,15 +62,16 @@ Use `!status` to check the selected craft. See [Commands.md](Commands.md#lmp-cha
 
 ## Hosts
 
-1. Stop LMP and back up the entire universe, including `Universe/RVS` if present.
-2. Open `Hosts` and drop `Plugins` beside `Server.exe`.
-3. Check the installed path — `Plugins/VesselSecurity.Server.dll`.
-4. Start LMP and look for **Vessel Security ready**. Resolve storage or identity warnings before players join.
-5. If you use strict mod control, allow `VesselSecurity.dll` without requiring it for chat-only players.
+If you use strict LMP mod control, allow `VesselSecurity.dll` without requiring it. This lets players join with chat alone. Resolve storage or identity warnings before opening the server to players.
 
 ### Admin and host access
 
-Run `/vs password` twice in the **server terminal**. Choose **1** to set the private host password, then **2** to set a different shared admin password. Use 16–128 printable ASCII characters with no leading or trailing spaces. Enter each password twice at the hidden prompts. Repeat the relevant step to reset a forgotten password.
+For in-game management, set two different passwords in the **server terminal**. Type passwords only at the hidden prompts. Use 16–128 printable ASCII characters with no leading or trailing spaces.
+
+1. Run `/vs password`, choose **1** and enter the private host password twice.
+2. Run `/vs password` again, choose **2** and enter the shared admin password twice.
+
+Repeat the relevant step to reset a forgotten password.
 
 Open **LMP → Vessel Security → Admin** and sign in with the shared password. **Host** appears inside Admin and requires the private password.
 
