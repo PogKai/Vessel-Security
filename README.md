@@ -20,49 +20,24 @@
 
 </div>
 
-<br>
+Protect a rover, station or ship with a four-digit PIN in LunaMultiplayer. The server enforces the lock for everyone. Owners and trusted pilots can resume control with their LMP name and device. Guests can fly with the PIN until they leave.
 
-## What it does
-
-Park a rover on the Mun, log off and come back tomorrow. Give a friend permission to drive it while you’re away, or keep it to yourself. The rest of the fleet stays public until someone sets a PIN.
-
-| | |
-|---|---|
-| **Lock one vessel** | Set a four-digit PIN in flight. The vessel locks when you leave. Each new launch starts public. |
-| **Resume control** | Return with the same LMP name and device. Owners and trusted pilots can fly without entering a PIN. |
-| **Share a ride** | Guests can use the PIN to fly until they leave. Nobody can take over from an active pilot. |
-| **Manage parked craft** | Open Permissions at the Space Center to manage pilots, reset a PIN or make a vessel public. |
-
-<br>
+**1.0 RC 1** was tested on Windows with two local clients running LMP 0.29.2. Testing across separate computers over the internet is pending. [Results and known issues](docs/Validation.md)
 
 ## Install
 
-**Joining with chat only?** Skip the download. Send `!help` in LMP chat and wait for a private **[Vessel Security]** reply before sending a PIN. Digits sent alone are public.
+**Joining through LMP chat?** Skip the download and [start with `!help`](#using-lmp-chat).
 
-1. Extract **Vessel-Security-1.0.0-rc.1.zip** into a temporary folder.
-2. Close KSP before installing the player files. For a server install, stop LMP and back up the entire universe first.
-3. **Upgrading from RetooledSecurity?** Before copying files, move the old `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` or `Plugins/RVS.dll` out of its plugin folder. Keep `PluginData/Keys` and `Universe/RVS` in place.
-4. Choose the row for your role. If you host and play, follow the player row on your gaming PC and one host row on the server.
+For the in-game menu or server plugin, download the ZIP above and extract it. If you host and play, follow both rows.
 
-| Role | Open | Copy | Destination |
-| --- | --- | --- | --- |
-| Player | `Players` | Drag `GameData` | KSP folder containing `KSP_x64.exe` |
-| Local host | `Hosts` | Drag `Plugins` | LMP folder containing `Server.exe` |
-| Remote host | `Hosts/Plugins` | Upload `VesselSecurity.Server.dll` | `Plugins` on the LMP server |
+| Role | Before copying | What to copy |
+| --- | --- | --- |
+| Player | Close KSP. Keep LMP and compatible Harmony installed. | Open `Players` and drag `GameData` into the KSP folder beside `KSP_x64.exe`. |
+| Host | Stop LMP and back up the whole universe, including `Universe/RVS`. | Open `Hosts` and drag `Plugins` beside `Server.exe`. For a remote server, upload only `VesselSecurity.Server.dll` into its `Plugins` folder. |
 
-**Merge folders.** Leave `Players` and `Hosts` behind. If prompted to replace an entire folder, cancel and copy its contents into the matching folder instead. Keep other mods and plugins intact.
+**Merge folders.** If prompted to replace a whole folder, cancel and copy its contents into the matching folder instead. [Upgrading an older installation?](docs/Hosting.md#upgrading-to-vessel-security)
 
-### Check the installation
-
-- **Player** — Look for `GameData/VesselSecurity/Plugins/VesselSecurity.dll` under KSP. Keep LMP and compatible Harmony installed. Join a server running Vessel Security and open **LMP → Vessel Security** in flight.
-- **Host** — Look for `Plugins/VesselSecurity.Server.dll` under the server folder. Start LMP and check for **Vessel Security ready**. Run `/vs help` in the server terminal.
-- **Missing menu or startup message?** Check for an extra folder such as `GameData/GameData` or `Plugins/Plugins`.
-
-For the management menus, run `/vs password` in the server terminal. Choose **1** for the private host password. Run it again and choose **2** for the shared admin password. [Host setup](docs/Hosting.md#set-up-the-two-passwords)
-
-**Release candidate** · Internet testing on separate computers is still pending. Tested with LunaMultiplayer 0.29.2 on Windows. [Upgrading an existing install](docs/Hosting.md#upgrading-to-vessel-security) · [Removing the mod](docs/Hosting.md#removing-vessel-security)
-
-<br>
+Start the server and check for **Vessel Security ready**. Join the server and open **LMP → Vessel Security** in flight. [Installation checks](docs/README.md#check-the-installation)
 
 ## Lock your first vessel
 
@@ -73,8 +48,6 @@ While flying a public craft, leave **Vessel number** on **Auto** or choose a fre
 Choose **Set PIN** and enter four digits twice. **Generate random PIN** picks one for you. Leave the craft to lock it. Next time you select it, choose **Resume control**.
 
 Forgot the PIN? Resume as the owner and choose **View current PIN** or **Reset PIN**. From the editor, **Open on next flight** brings up the controls after launch.
-
-<br>
 
 ## Let a friend fly
 
@@ -88,31 +61,24 @@ Open **LMP → Vessel Security → Permissions**. Search by name, ID or `#42`. Y
 
 Use **Revoke** to remove access, even while the player is offline. If they already know the PIN, change it too. [Names, devices and trusted pilots](docs/Guide.md#permissions-without-flying)
 
-<br>
-
 ## Using LMP chat
 
-**Send `!help` first. Wait for a private [Vessel Security] reply before sending a PIN.** Digits sent alone are public. Choose a PIN unique to this game.
+Send `!help` and wait for a **private [Vessel Security] reply** before entering a PIN. Digits sent alone appear in public chat. Use a PIN unique to this game.
 
-| Example | What it does |
-|---|---|
-| `!status` | Check which vessel you have selected. |
-| `!lock 0472 42` | Set PIN `0472` and request vessel number `42`. Use your own PIN. |
-| `!lock` | Generate a PIN for the public craft you’re flying. |
-| `!unlock` | Resume as owner or trusted pilot. Guests use `!unlock 0472` with the actual PIN. |
-| `!vessels` | Find your rover’s number and ID. |
-| `!pilots 1` | List pilots for vessel 1. Check the name under **Allow**. |
-| `!number 42 57` | Move your listed vessel from #42 to #57 if available. |
-| `!allow 1 2` | Trust pilot 2 on vessel 1. Use the numbers from your lists. |
-| `!revoke 1 2` | Remove pilot 2 after checking the latest `!pilots 1` list. |
+| Action | Example |
+| --- | --- |
+| Check the selected vessel | `!status` |
+| Protect the craft you’re flying | `!lock` generates a PIN. `!lock 0472 42` requests #42 with an example PIN. |
+| Resume control | `!unlock` for owners and trusted pilots. Guests enter `!unlock 0472` with the actual PIN. |
+| Share #42 | Send `!vessels`, then `!pilots 42`. If your friend is listed as 2 under **Allow**, send `!allow 42 2`. |
+| Revoke access | Refresh `!pilots 42`. If the same player is now 3 under **Trusted pilots**, send `!revoke 42 3`. |
+| Change #42 to #57 | Send `!vessels` and confirm #42 is on the page. Send `!number 42 57`. |
 
-**The ID identifies the vessel.** You don’t need a player ID. [All commands, syntax and examples](docs/Commands.md)
-
-<br>
+Vessel numbers stay assigned across restarts. Pilot numbers refer to the latest list, so check the name before acting. [All commands and examples](docs/Commands.md)
 
 ## Running a server
 
-Type `/vs` in the **server terminal** and choose **Passwords**. Set a private host password and a separate shared admin password. Only share the admin password with people you trust to see every protected PIN.
+In the **server terminal**, run `/vs password` and choose **1** to set the private host password. Run it again and choose **2** for the shared admin password. Admins can see every protected PIN. [Host setup](docs/Hosting.md#set-up-the-two-passwords)
 
 <img src="docs/images/fleet.png" alt="Fleet search with separate owner and current pilot fields" width="446">
 
@@ -122,19 +88,15 @@ Type `/vs` in the **server terminal** and choose **Passwords**. Set a private ho
 
 <img src="docs/images/host.png" alt="Host screen showing the password controls and the enabled Welcome message switch" width="462">
 
-<br>
-
 ## Good to know
 
 - Unlock before docking. If both vessels are protected, one owner needs to remove protection first. After separation, check both vessels.
 - If crew, parts or orbit look wrong after EVA or a split, reconnect and check `!status` before flying again.
 - Use a trusted server. PIN retries have no cooldown. LMP logs and chat history may retain information. A lock controls who can pilot a craft. Collisions and weapons can still damage it.
 
-<br>
-
 ## Learn more
 
-| | |
+| Guide | What you’ll find |
 |---|---|
 | [Start here](docs/README.md) | The combined player and host guide included in the ZIP |
 | [Player guide](docs/Guide.md) | Keypad, permissions, languages, EVA and recovery |
@@ -142,8 +104,6 @@ Type `/vs` in the **server terminal** and choose **Passwords**. Set a private ho
 | [Host guide](docs/Hosting.md) | First setup, backups and transferring a vessel |
 | [Troubleshooting](docs/Guide.md#troubleshooting) | Missing replies, PIN errors and stale vessel details |
 | [Feature map](docs/Coverage.md) · [Test results](docs/Validation.md) | What the prerelease covers and what still needs testing |
-
-<br>
 
 ## License and credits
 

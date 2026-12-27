@@ -68,17 +68,16 @@ Pods, probes and external seats using `ModuleCommand`, `KerbalSeat` or `ModuleKe
 
 ## Upgrading to Vessel Security
 
-**Check for old DLLs first.** Merging folders leaves older plugins with different names in place. Stop KSP and LMP, back up the universe and move any `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` and `Plugins/RVS.dll` outside the game and server. Leave `RetooledSecurity/PluginData/Keys` and `Universe/RVS` in place. Install the new files using the same drag-and-drop steps as a fresh install.
+1. Stop LMP and back up the entire universe. Keep `Universe/RVS` intact. It contains the locks, identity key, password verifiers and welcome preference.
+2. Replace `Plugins/VesselSecurity.Server.dll` on the server. Close KSP before replacing `GameData/VesselSecurity/Plugins/VesselSecurity.dll` on each gaming PC that uses the panel.
+3. Restart LMP and check for **Vessel Security ready**. Verify an existing vessel with `!vessels` before allowing normal play.
 
-**From 0.5.1** — Stop LMP, back up the universe and replace the server DLL. Keep `Universe/RVS` intact. Update the player DLL with KSP closed for fleet search and renumbering in Permissions.
-
-**From 0.5.0** — Stop LMP, back up the universe and replace the server plugin. Existing eligible locks receive free numbers on startup. The server checks saved command modules independently of crew and electric charge. It keeps PIN records for craft that lose their last command part, but releases the number. Keep the entire `Universe/RVS` folder. Players can update the client DLL for the number picker and **Copy name**, or use LMP chat.
-
-**From internal builds 0.13.x or 0.14.0** — The prerelease numbering starts at 0.5.0. Replace files manually even if an installer reports a newer version. Close KSP before replacing the client DLL in GameData.
-
-**Server upgrade** — Stop the server, back up the complete universe and replace **Plugins/VesselSecurity.Server.dll**. Keep **Universe/RVS** in place. Players can keep their current panel.
-
-Leave **Universe/RVS** in place. The server still reads the existing lock records, identity key and password verifiers there. The previous terminal prefix remains compatible. The server ignores any leftover admin.txt file. Remove it privately after checking the saved login. If a password was only in that file, set it in the interactive terminal.
+| Previous installation | What to expect |
+| --- | --- |
+| 0.5.1 | Assigned numbers stay with the vessels. Update the client for search and renumbering in Permissions. |
+| 0.5.0 | Eligible protected craft receive free numbers at startup. Craft without command hardware keep their PIN but have no number. |
+| RetooledSecurity | Before copying the new files, move the old `Plugins/RVS.dll` and `GameData/RetooledSecurity/Plugins/RetooledSecurity.dll` outside the game and server folders. Preserve `GameData/RetooledSecurity/PluginData/Keys`. |
+| Internal builds | Replace the DLLs manually even if the version labels match. If your admin password existed only in `admin.txt`, set it with `/vs password`. The server ignores the old file. |
 
 ## Backups
 

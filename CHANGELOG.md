@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1
+## [1.0.0-rc.1](https://github.com/PogKai/Vessel-Security/releases/tag/v1.0.0-rc.1) · Release candidate
 
 - Change a protected vessel’s number in Permissions or with `!number`. The owner, PIN and trusted pilots stay the same.
 - Search by name, number or ID and filter by status. Admins can find the owner and active pilot separately.
@@ -8,21 +8,18 @@
 - Resume pending recovery, destruction and separation checks after a restart.
 - Add localized number help and refresh the installation and fleet guides.
 
-## 0.5.1 prerelease
+## [0.5.1](https://github.com/PogKai/Vessel-Security/releases/tag/v0.5.1) · Prerelease
 
 - Added server-wide vessel numbers from 1 to 999. Choose one when setting a PIN or keep Auto. Existing eligible vessels receive available numbers on upgrade.
 - Excluded debris and vessels without control hardware while keeping numbers through power loss.
 - Hid retiring vessels from Permissions and chat, rejected stale pilot selections and stopped the PIN panel reopening on a destroyed craft.
-
 - Added numbered vessel and pilot choices in LMP chat. Existing ID and name commands still work.
 - Added **Copy name** to the owner’s Permissions screen.
 
-## 0.5.0 prerelease
-
-This first packaged prerelease starts a new version sequence. An earlier internal build used the same version label as the later public 1.0 candidate.
+## [0.5.0](https://github.com/PogKai/Vessel-Security/releases/tag/v0.5.0) · Prerelease
 
 - Separated the download into `Players` and `Hosts` folders for drag-and-drop installation.
-- Consolidated the ZIP documentation into `README.md` for players and hosts and `Commands.md` for chat and terminal examples. Both plugins are unchanged.
+- Consolidated the ZIP documentation into `README.md` for players and hosts and `Commands.md` for chat and terminal examples.
 - Added a private welcome with `!help` and the LMP menu location for GUI and chat-only players. It appears once per connection by default.
 - Added a persistent **Welcome message** switch under **Admin → Host** and a server terminal fallback with `/vs welcome on` and `/vs welcome off`.
 - Combined the standard in-game GUI and server plugin in one ZIP. Players without the mod use LMP chat.
@@ -33,6 +30,8 @@ This first packaged prerelease starts a new version sequence. An earlier interna
 - Kept the 0.14.0 lock format and client protocol. No data conversion is required.
 
 ## Earlier internal builds
+
+These versions predate the first public release, 0.5.0. [Upgrade instructions](docs/Hosting.md#upgrading-to-vessel-security)
 
 ### 0.14.0
 

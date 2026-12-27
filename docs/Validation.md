@@ -1,4 +1,4 @@
-# Prerelease validation
+# Test results and known issues
 
 ## 1.0.0-rc.1 · Local release candidate
 
@@ -17,7 +17,11 @@ Two Retooled clients used LMP 0.29.2 on one Windows PC. One had the panel and th
 
 The fleet test used generated records on a local server. Internet play on separate computers and an overnight session remain untested.
 
-## 0.5.1 · Vessel numbers and removal
+**Known issue** · A spectator using chat alone may see an incorrect crew count after separation or EVA. Reconnect and check the vessel ID before boarding. [Earlier observations](#crew-display-after-a-split-or-eva)
+
+## Previous releases
+
+### 0.5.1 · Vessel numbers and removal
 
 Two isolated Retooled clients connected to a local LMP 0.29.2 server on Windows. One used the GUI and the other used native LMP chat. The run included repeat tests after fixes.
 
@@ -31,13 +35,11 @@ Two isolated Retooled clients connected to a local LMP 0.29.2 server on Windows.
 
 The hardware check recognizes saved KSP command and external seat modules. Custom parts that implement control only through unrelated third-party modules were not tested.
 
-## 0.5.0 · Previous release
+### 0.5.0 · Fresh install and mixed clients
 
 **Vessel Security 0.5.0 · LunaMultiplayer 0.29.2 · Windows**
 
-We downloaded the public 0.5.0 ZIP and installed it on a fresh LMP server with no saved locks. Two isolated copies of the secondary Retooled installations ran on the same Windows PC over loopback. One had the GUI, the other used standard LMP chat. Local automation drove game actions and recorded LMP state. We also reviewed the rendered Host screen and its command reference.
-
-## Fresh install and mixed clients
+Two local clients joined a fresh server installed from the public ZIP. One used the GUI and the other used LMP chat.
 
 | Check | Observed result |
 | --- | --- |
@@ -48,20 +50,11 @@ We downloaded the public 0.5.0 ZIP and installed it on a fresh LMP server with n
 | Rover handoff | The GUI pilot set a four-digit PIN. The other player spectated while the pilot drove. After departure a wrong PIN returned E01 and the correct PIN granted control. |
 | Chat privacy | A standalone four-digit message reached both clients. No tested PIN command appeared in the other player’s public chat. |
 
-The documentation update after this test kept both DLLs byte-for-byte identical. Earlier orbital, EVA and separation checks below used a pre-0.5 internal build labeled 1.0.0-rc.1. The public candidate results are at the top of this page.
-
-## Installation checks
-
-Both folders in the 0.5.0 ZIP were merged into separate test directories with existing files. The files stayed in place, and the installed DLLs matched the previous 0.5.0 release byte for byte.
-
-| Installed location | Expected file |
-| --- | --- |
-| KSP | `GameData/VesselSecurity/Plugins/VesselSecurity.dll` |
-| LMP server | `Plugins/VesselSecurity.Server.dll` |
-
-[Installation instructions](README.md) · [Troubleshooting](Guide.md#troubleshooting)
+Merging the ZIP folders preserved existing files in both installations. [Installation instructions](README.md) · [Troubleshooting](Guide.md#troubleshooting)
 
 ## Earlier server compatibility checks
+
+The following checks predate the public release candidate.
 
 | Configuration | Result |
 | --- | --- |
@@ -70,7 +63,7 @@ Both folders in the 0.5.0 ZIP were merged into separate test directories with ex
 | Chat and GUI pilots | The active pilot retained control. Both clients rejected incorrect PINs, then granted guest control for the correct PIN. The owner resumed after reconnecting. |
 | Chat visibility | Ordinary numeric messages reached both clients. The observed public queues contained no PIN commands. This depends on the server plugin being active. |
 
-## Crew display after a split or EVA
+### Crew display after a split or EVA
 
 The chat-only spectator sometimes reported zero crew while the part and saved vessel contained one Kerbal. This happened during an orbital separation on both servers. With the GUI installed on the spectator, the initial count corrected to one and stayed consistent during the check.
 
@@ -78,7 +71,7 @@ After EVA boarding, the chat-only client could retain the stale count even after
 
 **If the vessel looks wrong, reconnect before flying or boarding again.** Check the short ID with `!status`, especially when two craft have the same name.
 
-## Automated results
+### Automated results
 
 The server regression, chat and guided terminal checks passed again on 0.5.0. The fleet and interrupted-save results below are from the internal build.
 
