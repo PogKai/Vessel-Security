@@ -1,4 +1,4 @@
-# Vessel Security 0.12.0 · Acceptance map
+# Vessel Security 0.12.1 · Acceptance map
 
 ```mermaid
 mindmap
@@ -81,6 +81,8 @@ mindmap
     Host
       Appoint or revoke a connected admin
       Offer terminal help and optionally a read-only reference
+      Set or change the password at a hidden terminal prompt
+      Cancel without ending current sessions
       Rotate or disable shared credentials
       Persist salted verifier, encrypted PIN and owner fingerprint
       Recover to one verified player while parked

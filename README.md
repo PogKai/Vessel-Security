@@ -10,7 +10,11 @@ The server recognizes a returning owner by the exact LMP name and device identif
 
 Install the server plugin to enable protection. The in-game panel is optional. While piloting a public vessel, choose **Set PIN** in the LMP window or use `!lock` in chat. Check for a private response to `!pinhelp` before sending a PIN. Ordinary chat is public.
 
-## New in 0.12.0
+## New in 0.12.1
+
+Type `/rvs admin password` by itself in the interactive LMP server terminal. Wait for the hidden prompt, enter the new password and confirm it. Press Esc to cancel. LMP logs command lines, so never append a password to the command. Saving ends existing admin sessions. No text file or restart is needed.
+
+## Permissions and administration
 
 Open **LMP → Vessel Security → Permissions** to manage parked craft, grant a trusted pilot access or reset a PIN. Chat-only owners can start with `!vessels`.
 

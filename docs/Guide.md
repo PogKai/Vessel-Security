@@ -1,4 +1,4 @@
-# Retooled Vessel Security 0.12.0 • LunaMultiplayer 0.29.2
+# Retooled Vessel Security 0.12.1 • LunaMultiplayer 0.29.2
 
 A vessel is public until its pilot chooses a PIN in flight. Each launch has a separate lock. The host installs one server plugin. Players can use standard LMP chat or install the optional panel. Neither route requires a server console.
 
@@ -25,7 +25,7 @@ In LMP chat, type `!language` to see the choices. Use `!language fr` for French,
 | cs | Čeština | ru | Русский |
 | ja | 日本語 | zh | 简体中文 |
 
-Each DLL contains its own translations. This package includes server and overlay 0.12.0. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
+Each DLL contains its own translations. This package includes server and overlay 0.12.1. Chat-only players need no extra download. Console output, host commands and this guide are in English. If you see missing glyphs, check whether the selected KSP font supports your script.
 
 ## Private command help
 
@@ -126,7 +126,8 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 | `/rvs admin host Player Name` | Grant the same session plus a read-only **Server console** button in Admin → Help. This does not run commands. |
 | `/rvs admin list` | List signed-in admins. |
 | `/rvs admin revoke Player Name` | End one active session. Change the shared password too if that player knows it. |
-| `/rvs admin reload` | Import a password and end existing sessions. |
+| `/rvs admin password` | Set or change the password at a hidden prompt. Saving ends all existing admin sessions. |
+| `/rvs admin reload` | Optional file import for non-interactive hosts. |
 | `/rvs admin disable` | End all sessions and remove the saved password verifier. Remove any pending admin.txt before restarting. The host can still appoint individual admins. |
 | `/rvs list` | List full vessel GUIDs, credential type, older locks and current controller. Match the short ID first, then verify the full GUID. |
 | `/rvs recover GUID PlayerName` | Transfer a parked lock to one connected player. Verify their identity independently, then use the full vessel GUID and exact player name. This replaces the PIN, sends it privately to the recipient, and binds ownership to their current name and device. |
@@ -136,7 +137,16 @@ The overlay checks the spectator crew count after LMP reloads the active ship an
 
 Use **grant** for occasional help. Check the exact connected name first. Reserve **host** for people who already have terminal access. Type `/rvs help` or `/rvs admin help` directly in the server terminal for syntax and setup. The terminal reference is in English. RVS roles apply only to vessel management. They do not give LMP server permissions.
 
-Shared login starts disabled. To enable or rotate it, place one new password in **Universe/RVS/admin.txt** using 16–128 printable ASCII characters with no leading or trailing spaces. Start the server or run `/rvs admin reload`. Verify the success message. The server consumes the file and stores **admin.key**. Share the password privately. Never type it in chat or as a console argument.
+### Set or change the shared password
+
+Shared login starts disabled. Existing passwords continue to work after an upgrade.
+
+1. In the interactive server terminal, run **`/rvs admin password`** by itself. LMP logs command lines and can broadcast ordinary terminal text. Never put a password on the command line or in chat.
+2. Wait for **New admin password**. Enter 16–128 printable ASCII characters without leading or trailing spaces and press Enter. There is no typing echo. Backspace corrects a mistake.
+3. Wait for **Confirm admin password** and enter it again. Esc at either prompt cancels. A mismatch or invalid entry keeps the current password and sessions intact.
+4. Wait for **RVS admin password saved**. The change applies immediately and signs out all vessel admins. Share the password privately. RVS stores the verifier in **Universe/RVS/admin.key**. No restart or manual file creation is required.
+
+For a server with redirected input or output, use the optional file import. Place one password in **Universe/RVS/admin.txt** and run `/rvs admin reload` or start the server. Verify that the file was consumed. Move any pending import aside before using the interactive prompt.
 
 Open **LMP → Vessel Security → Admin** with the optional panel, then sign in if prompted. The server checks the session for each request. **Help** shows admin tips. **Log out** ends access. Closing the window leaves the session available until disconnect or 15 minutes of inactivity. An appointment ends with that session. Someone with the shared password can sign in again.
 

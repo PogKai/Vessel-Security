@@ -1,4 +1,8 @@
-# Validation for 0.12.0
+# Validation for 0.12.1
+
+An isolated LMP 0.29.2 server accepted initial setup and password changes using the hidden terminal prompt. Invalid length, mismatch and Escape preserved the saved verifier. The test values appeared in neither captured output nor the server logs. A fresh plugin instance loaded the terminal-created key, rejected the old login, accepted the new login and preserved active access after an empty import attempt. The full 40-group regression suite passed. This patch did not require a new game flight.
+
+## Previous game validation for 0.12.0
 
 ## Mixed-client flight on LMP 0.29.2
 

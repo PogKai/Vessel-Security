@@ -19,11 +19,13 @@ public sealed partial class RoverSecurity
         Console.WriteLine("  /rvs admin host Player Name       Grant admin plus the read-only console reference in Help.");
         Console.WriteLine("  /rvs admin revoke Player Name     End their current session. Rotate a known shared password too.");
         Console.WriteLine("  /rvs admin list                   Show current vessel admins.");
-        Console.WriteLine("  /rvs admin reload                 Import a new shared password and end previous sessions.");
+        Console.WriteLine("  /rvs admin password               Set or change the shared password at a hidden prompt.");
+        Console.WriteLine("  /rvs admin reload                 Optional file import for non-interactive servers.");
         Console.WriteLine("  /rvs admin disable                End shared management and remove the stored admin key.");
         Console.WriteLine("Use the full GUID from /rvs list and the exact LMP player name, including spaces.");
-        Console.WriteLine("To enable or change shared access, put one 16-128 character printable ASCII password");
-        Console.WriteLine("in Universe/RVS/admin.txt. Run /rvs admin reload. The server consumes the file.");
+        Console.WriteLine("Run /rvs admin password alone. LMP logs command lines. Wait for each hidden prompt.");
+        Console.WriteLine("Use 16-128 printable ASCII characters. Saving ends existing admin sessions.");
+        Console.WriteLine("For redirected input only, put the password in Universe/RVS/admin.txt and use /rvs admin reload.");
         Console.WriteLine("Share it privately. Sign in through LMP > Vessel Security > Admin.");
         Console.WriteLine("Admins can view all protected PINs, change access and transfer parked vessels.");
         Console.WriteLine("Keep the universe and identity.key together when backing up or moving servers.");
@@ -103,30 +105,110 @@ public sealed partial class RoverSecurity
         }
     }
 
-    bool LoadAdmin(bool startup)
+    static bool ValidPassword(string secret)=>secret.Length is >=16 and <=128 &&
+        secret==secret.Trim() && secret.All(ch=>ch>=' ' && ch<='~');
+
+    static byte[] PasswordRecord(string secret)
     {
-        EndAdminSessions();
+        var salt=RandomNumberGenerator.GetBytes(16);
+        var key=Rfc2898DeriveBytes.Pbkdf2(secret,salt,210000,HashAlgorithmName.SHA256,32);
+        return salt.Concat(key).ToArray();
+    }
+
+    static string ReadHidden(string label)
+    {
+        Console.WriteLine(label+" (hidden, Enter to submit, Esc to cancel)");
+        var value=new StringBuilder(128);
+        int excess=0;
+        while(true)
+        {
+            var key=Console.ReadKey(true);
+            if(key.Key==ConsoleKey.Escape)return null;
+            if(key.Key==ConsoleKey.Enter)return excess==0?value.ToString():"";
+            if(key.Key==ConsoleKey.Backspace)
+            {
+                if(excess>0)excess--;
+                else if(value.Length>0)value.Length--;
+            }
+            else if(key.KeyChar!='\0')
+            {
+                if(value.Length==128)excess++;
+                else value.Append(key.KeyChar);
+            }
+        }
+    }
+
+    bool PromptAdminPassword()
+    {
+        lock(gate){if(!ready)return false;}
         try
         {
-            string file=Path.ChangeExtension(AdminPath,"txt");
+            if(Console.IsInputRedirected || Console.IsOutputRedirected)
+            {
+                Console.WriteLine("RVS needs an interactive server terminal. Do not enter a password here. See /rvs help.");
+                return false;
+            }
+            Console.WriteLine("RVS: use 16-128 printable ASCII characters without leading or trailing spaces.");
+            Console.WriteLine("Saving signs out all vessel admins. Wait for each prompt.");
+            var secret=ReadHidden("New admin password");
+            if(secret!=null && !ValidPassword(secret))
+            {
+                Console.WriteLine("Invalid password. No changes. Retry with /rvs admin password.");
+                return false;
+            }
+            var confirmation=secret==null?null:ReadHidden("Confirm admin password");
+            if(confirmation==null || confirmation!=secret)
+            {
+                Console.WriteLine(confirmation==null?"Cancelled. No changes.":"Passwords do not match. No changes. Retry with /rvs admin password.");
+                return false;
+            }
+            var record=PasswordRecord(secret);
+            lock(gate)
+            {
+                if(!ready)return false;
+                if(File.Exists(Path.ChangeExtension(AdminPath,"txt")))
+                {
+                    Console.WriteLine("Pending admin.txt found. Move it aside before changing the password. No changes.");
+                    return false;
+                }
+                WriteAtomic(AdminPath,record);
+                EndAdminSessions();
+                adminSalt=record[..16];
+                adminKey=record[16..];
+            }
+            Console.WriteLine("RVS admin password saved. Previous sessions ended. Sign in through LMP > Vessel Security > Admin.");
+            return true;
+        }
+        catch(Exception e) when(e is IOException or InvalidOperationException or UnauthorizedAccessException or CryptographicException)
+        {
+            Console.WriteLine("RVS could not complete password setup. Check the interactive terminal and Universe/RVS permissions.");
+            return false;
+        }
+    }
+
+    bool LoadAdmin(bool startup)
+    {
+        string file=Path.ChangeExtension(AdminPath,"txt");
+        if(!startup && !File.Exists(file))
+        {
+            Console.WriteLine("RVS: no import file. Use /rvs admin password to set or change the password.");
+            return false;
+        }
+        if(startup)EndAdminSessions();
+        try
+        {
             if(File.Exists(file))
             {
                 if(new FileInfo(file).Length>512)throw new InvalidDataException();
                 string secret=File.ReadAllText(file).TrimEnd('\r','\n');
-                if(secret.Length<16 || secret.Length>128 || secret!=secret.Trim() ||
-                   secret.Any(ch=>ch<' ' || ch>'~'))throw new InvalidDataException();
-                byte[] salt=RandomNumberGenerator.GetBytes(16);
-                var key=Rfc2898DeriveBytes.Pbkdf2(secret,salt,210000,HashAlgorithmName.SHA256,32);
-                WriteAtomic(AdminPath,salt.Concat(key).ToArray());
+                if(!ValidPassword(secret))throw new InvalidDataException();
+                WriteAtomic(AdminPath,PasswordRecord(secret));
                 File.Delete(file);
             }
-            else if(!startup || !File.Exists(AdminPath))
-            {
-                if(!startup)Console.WriteLine("RVS: create Universe/RVS/admin.txt first. No password changed.");
-                if(!File.Exists(AdminPath))return false;
-            }
+            else if(!File.Exists(AdminPath))return false;
             var bytes=File.ReadAllBytes(AdminPath);
             if(bytes.Length!=48)throw new InvalidDataException();
+            EndAdminSessions();
             adminSalt=bytes[..16];
             adminKey=bytes[16..];
             Console.WriteLine("RVS shared administration enabled.");
@@ -134,7 +216,8 @@ public sealed partial class RoverSecurity
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or CryptographicException)
         {
-            Console.WriteLine("RVS shared administration disabled. Check admin.txt (16-128 printable ASCII characters), admin.key and file permissions.");
+            Console.WriteLine(startup?"RVS shared administration disabled. Check admin.txt, admin.key and file permissions.":
+                "RVS import failed. Current sessions unchanged. Check admin.txt and file permissions before restarting.");
             return false;
         }
     }

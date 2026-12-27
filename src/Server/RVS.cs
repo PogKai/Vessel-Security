@@ -19,7 +19,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 
-[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.1.0")]
 
 public sealed partial class RoverSecurity : LmpPlugin
 {
@@ -72,11 +72,17 @@ public sealed partial class RoverSecurity : LmpPlugin
 
     bool Admin(string input)
     {
+        var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(args.Length>0)args[0]=args[0].ToLowerInvariant();
+        if(args.Length>=2 && args[0]=="admin" && args[1].Equals("password",StringComparison.OrdinalIgnoreCase))
+        {
+            if(args.Length==2)return PromptAdminPassword();
+            Console.WriteLine("Use /rvs admin password alone. LMP logs command arguments. Wait for the hidden prompt.");
+            return false;
+        }
         lock(gate)
         {
-            var args=(input??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
             if(!ready) return false;
-            if(args.Length>0)args[0]=args[0].ToLowerInvariant();
             if(args.Length==0 || HelpToken(args[0]) || args.Length==2 && HelpToken(args[1]))
             {
                 HostHelp();

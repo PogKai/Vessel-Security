@@ -10,7 +10,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.ModApi;
 using LmpCommon.Enums;
 
-[assembly:System.Reflection.AssemblyVersion("0.12.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.12.1.0")]
 
 namespace Retooled.Security
 {

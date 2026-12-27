@@ -164,7 +164,7 @@ public sealed partial class RoverSecurity
         }
         if(action=="tips" && admin)return view.ConsoleHelp?"tips|host":"tips";
         if(action=="console" && admin && view.ConsoleHelp)
-            return "console|/rvs help|/rvs list|/rvs recover GUID Player Name|/rvs makepublic GUID|/rvs admin list|/rvs admin grant Player Name|/rvs admin host Player Name|/rvs admin revoke Player Name|/rvs admin reload|/rvs admin disable";
+            return "console|/rvs help|/rvs list|/rvs recover GUID Player Name|/rvs makepublic GUID|/rvs admin list|/rvs admin grant Player Name|/rvs admin host Player Name|/rvs admin revoke Player Name|/rvs admin password|/rvs admin disable";
         if(action is "list" or "detail")
         {
             if(!int.TryParse(arg,out int page) || page<0 || page>100000)return "error|Retry";
