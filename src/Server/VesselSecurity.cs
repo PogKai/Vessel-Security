@@ -118,7 +118,7 @@ public sealed partial class VesselSecurityPlugin : LmpPlugin
                 {
                     string pilot=Pilot(pair.Key);
                     string state=Parked(pair.Key)?"parked":pilot==""?"waiting for sync":"pilot "+pilot;
-                    Console.WriteLine($"{pair.Key}  {NameOf(pair.Key)}  {state}  {(pair.Value.NeedsReset()?"reset required":"")}");
+                    Console.WriteLine($"{pair.Key}  {TerminalName(pair.Key)}  {state}  {(pair.Value.NeedsReset()?"reset required":"")}");
                 }
                 return true;
             }

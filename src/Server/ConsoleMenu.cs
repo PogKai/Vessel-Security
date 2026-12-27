@@ -43,6 +43,12 @@ public sealed partial class VesselSecurityPlugin
         return true;
     }
 
+    static string TerminalName(Guid id)
+    {
+        var name=NameOf(id);
+        return name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?"Vessel":name;
+    }
+
     static int Choose(string label,string[] options,Func<string,string> read)
     {
         if(options.Length==0){Console.WriteLine("Vessel Security: no eligible choices for "+label+".");return -1;}
@@ -102,14 +108,14 @@ public sealed partial class VesselSecurityPlugin
                 if(args.Length==2 && !ResolveVessel(args[1],out filter))
                 {Console.WriteLine("Missing or ambiguous vessel. Use /vs vessels.");return false;}
                 ships=parked.Where(x=>(filter==default || filter==x.Key) && (action!="recover" || Parked(x.Key)))
-                    .OrderBy(x=>NameOf(x.Key)).ThenBy(x=>x.Key)
-                    .Select(x=>(x.Key,x.Value,$"{NameOf(x.Key)} {x.Key}  {(Parked(x.Key)?"parked":"in use")}")).ToArray();
+                    .OrderBy(x=>TerminalName(x.Key)).ThenBy(x=>x.Key)
+                    .Select(x=>(x.Key,x.Value,$"{TerminalName(x.Key)} {x.Key}  {(Parked(x.Key)?"parked":"in use")}")).ToArray();
             }
             int index=args.Length==2 && ships.Length==1?0:Choose(action=="recover"?"parked vessels":"protected vessels",ships.Select(x=>x.Label).ToArray(),read);
             if(index<0)return false;
             id=ships[index].Id;
             record=ships[index].Record;
-            summary+=" Vessel "+ships[index].Label;
+            summary+=" | "+ships[index].Label;
         }
         if(action is "recover" or "admin revoke")
         {
@@ -122,7 +128,7 @@ public sealed partial class VesselSecurityPlugin
             int index=Choose(action=="admin revoke"?"active admins":"connected players",people.Select(x=>x.Name).ToArray(),read);
             if(index<0)return false;
             (player,name)=people[index];
-            summary+=" Player "+name;
+            summary+=" | Player "+name;
         }
         int answer=Choose(summary,new[]{"Confirm","Cancel"},read);
         if(answer==1)Console.WriteLine("Cancelled. No changes.");

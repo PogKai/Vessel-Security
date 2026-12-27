@@ -15,7 +15,7 @@ public sealed partial class VesselSecurityPlugin
         "!lock"=>("!lock [PIN]","Set PIN",0,1),
         "!unlock"=>("!unlock PIN","Unlock",1,1),
         "!drive"=>("!drive ID PIN","Unlock",2,2),
-        "!resume"=>("!resume","Resume control",0,1),
+        "!resume"=>("!resume [KEY]","Resume control",0,1),
         "!showpin"=>("!showpin","View current PIN",0,0),
         "!changepin"=>("!changepin PIN","Change PIN",1,1),
         "!resetpin"=>("!resetpin [PIN]","Generate random PIN",0,1),

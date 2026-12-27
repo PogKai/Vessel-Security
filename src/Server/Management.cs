@@ -107,7 +107,7 @@ public sealed partial class VesselSecurityPlugin
                     var name=NameOf(x);
                     return (name=="" || name.StartsWith("#autoLOC_",StringComparison.Ordinal)?Local(c,"Vessel"):name)+" "+UniqueId(x);
                 }).ToArray();
-            Reply(c,"Permissions",names.Length==0?"No vessel confirmed.":string.Join(" • ",names),
+            Reply(c,"Permissions",names.Length==0?"No protected vessels on this page.":string.Join(" • ",names),
                 (names.Length==0?"":"• !vessels ID")+
                 (ships.Length>PageSize?" • !vessels "+(page+1):""));
             return;

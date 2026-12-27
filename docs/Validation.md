@@ -1,6 +1,10 @@
 # Vessel Security 0.13.0
 
-All 42 server regression groups and 96 chat requests passed. An isolated LMP 0.29.2 server loaded the renamed plugin. Both password prompts, cancellation and restart were tested in the terminal. The optional panel compiled and its command reference was checked at the message level. This release has not been run in a fresh two-client flight. The terminal opened the numbered menu, accepted both hidden password prompts and left a legacy admin.txt untouched. Guided tests covered invalid selections, cancellation, stale vessel and player selections, occupied-vessel refusal, parked ownership recovery and removal of protection. Earlier test notes below describe the release tested at that time.
+Two secondary Retooled clients joined an isolated LMP 0.29.2 server. One used the optional GUI and the other used standard LMP chat. Both used local test automation. The flight covered occupied and parked vessels, 15 incorrect PIN attempts, guest control in both directions, trusted pilot access and revocation, ownership transfer, a client restart, PIN changes and making a vessel public. Both players received ordinary numeric messages. No command or private PIN was observed in public chat.
+
+All five terminal commands ran on the live server. Signing out an admin ended the nested host session. Disabling shared login cleared the displayed PIN. Transferring an occupied vessel was refused. Removing protection preserved the active pilot.
+
+After the flight, empty fleet replies, legacy key help and terminal vessel labels were revised. Server checks passed across 42 regression groups and 98 chat requests. Guided menu checks covered invalid choices, cancellation, stale selections, recovery and removal. The revised wording was checked outside the game.
 
 # Validation for 0.12.4
 
