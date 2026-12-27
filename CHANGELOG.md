@@ -4,6 +4,8 @@
 
 This first packaged prerelease starts a new version sequence. It follows the internal 1.0.0-rc.1 build.
 
+- Separated the download into `Players` and `Hosts` folders for drag-and-drop installation.
+- Split the ZIP documentation into a quick start, player guide, command reference and host guide. Both plugins are unchanged by this documentation update.
 - Added a private welcome with `!help` and the LMP menu location for GUI and chat-only players. It appears once per connection by default.
 - Added a persistent **Welcome message** switch under **Admin → Host** and a server terminal fallback with `/vs welcome on` and `/vs welcome off`.
 - Combined the standard in-game GUI and server plugin in one ZIP. Players without the mod use LMP chat.

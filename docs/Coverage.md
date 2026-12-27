@@ -1,4 +1,15 @@
-# Vessel Security · Acceptance map
+# Vessel Security feature map
+
+Follow the branches to see who can control a vessel, change a PIN or recover ownership.
+
+| I want to… | Start here |
+| --- | --- |
+| Protect a craft or share it | [Player guide](Guide.md) |
+| Look up a command | [Chat and terminal syntax](Commands.md) |
+| Set up admins or restore a backup | [Hosting](Hosting.md) |
+| Check tested behavior and known issues | [Test results](Validation.md) |
+
+## How the features fit together
 
 ```mermaid
 mindmap

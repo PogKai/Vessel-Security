@@ -4,6 +4,17 @@
 
 Two modded KSP installations ran on the same PC over loopback. One had the Vessel Security GUI installed. The other used standard LMP chat. Each client had a local automation harness for flight actions and measurements. The harness and game files are excluded from the release ZIP. The flight tests used internal build 1.0.0-rc.1. The private greeting and Host toggle were added after those flights. Their checks used simulated LMP sessions and the terminal menu. In-game delivery timing and the updated Host layout still need live verification.
 
+## Installation checks
+
+Both folders in the 0.5.0 ZIP were merged into separate test directories with existing files. The files stayed in place, and the installed DLLs matched the previous 0.5.0 release byte for byte.
+
+| Installed location | Expected file |
+| --- | --- |
+| KSP | `GameData/VesselSecurity/Plugins/VesselSecurity.dll` |
+| LMP server | `Plugins/VesselSecurity.Server.dll` |
+
+[Installation instructions](README.md) · [Troubleshooting](Guide.md#troubleshooting)
+
 ## Server compatibility
 
 | Configuration | Result |
